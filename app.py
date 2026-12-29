@@ -119,14 +119,15 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ==========================================================
-# 2. CONSTANTS & MODEL INITIALIZATION
+# 2. CONSTANTS & SAFE MODEL INITIALIZATION
 # ==========================================================
 DATA_FILE = "lip_training_data.json"
 FRAMES_DIR = "learned_words"
 os.makedirs(FRAMES_DIR, exist_ok=True)
 
-FACE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-SMILE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_smile.xml")
+HAS_CASCADE = hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data")
+FACE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml") if HAS_CASCADE else None
+SMILE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_smile.xml") if HAS_CASCADE else None
 
 # ==========================================================
 # 3. DATA PERSISTENCE HELPERS
@@ -158,6 +159,14 @@ def detect_face_lip_expression(frame):
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     annotated = rgb.copy()
 
+    # Safe fallback if OpenCV CascadeClassifier is unavailable on cloud Python build
+    if not HAS_CASCADE or FACE_CASCADE is None:
+        h, w, _ = frame.shape
+        lx1, lx2 = int(w * 0.25), int(w * 0.75)
+        ly1, ly2 = int(h * 0.45), int(h * 0.85)
+        cv2.rectangle(annotated, (lx1, ly1), (lx2, ly2), (0, 230, 118), 2)
+        return rgb[ly1:ly2, lx1:lx2], gray[ly1:ly2, lx1:lx2], annotated, "Active Speaking"
+
     faces = FACE_CASCADE.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(80, 80))
     if len(faces) == 0:
         return None, None, annotated, "No face detected"
@@ -165,12 +174,10 @@ def detect_face_lip_expression(frame):
     x, y, w, h = max(faces, key=lambda b: b[2] * b[3])
     cv2.rectangle(annotated, (x, y), (x + w, y + h), (0, 230, 118), 2)
 
-    # Centered lip bounding box
     lx1, lx2 = x + int(w * 0.25), x + int(w * 0.75)
     ly1, ly2 = y + int(h * 0.55), y + int(h * 0.85)
     cv2.rectangle(annotated, (lx1, ly1), (lx2, ly2), (0, 230, 118), 2)
 
-    # Facial expression estimation
     smiles = SMILE_CASCADE.detectMultiScale(gray[y:y + h, x:x + w], scaleFactor=1.7, minNeighbors=20)
     expression = "Smiling / Happy" if len(smiles) > 0 else "Neutral / Focused"
 
@@ -180,7 +187,6 @@ def detect_face_lip_expression(frame):
     return lip_rgb, lip_gray, annotated, expression
 
 def build_motion_vector(frame_diffs):
-    """Resamples frame differences into a fixed-length normalized motion signature."""
     diffs_arr = np.array(frame_diffs)
     idxs = np.linspace(0, len(diffs_arr) - 1, 16).astype(int)
     features = [v for step in diffs_arr[idxs] for v in cv2.resize(step, (4, 2)).flatten().tolist()]
@@ -188,7 +194,6 @@ def build_motion_vector(frame_diffs):
     return (vec / (np.linalg.norm(vec) + 1e-8)).tolist()
 
 def extract_from_video(video_path):
-    """Processes a video frame by frame, returning lip crops, motion scores, expression, and vector."""
     cap = cv2.VideoCapture(video_path)
     total_frames = 0
     lip_crops, frame_diffs, motion_scores, expressions = [], [], [], []
@@ -229,7 +234,6 @@ def extract_from_video(video_path):
     return build_motion_vector(frame_diffs), total_frames, lip_crops, motion_scores, sample_annotated, dominant_expr
 
 def extract_from_images(image_bytes_list):
-    """Extracts a motion signature from a sequential collection of lip images."""
     lip_crops, frame_diffs, motion_scores = [], [], []
     prev_lip = None
 
@@ -255,7 +259,6 @@ def extract_from_images(image_bytes_list):
     return build_motion_vector(frame_diffs), lip_crops, motion_scores
 
 def predict_word(vec, dataset):
-    """Matches a query motion vector against all learned words using cosine similarity."""
     query = np.array(vec, dtype=np.float32)
     word_scores = {}
     for item in dataset:
