@@ -8,7 +8,7 @@ import json
 import base64
 
 # ==========================================================
-# 1. PAGE CONFIG & AI WELCOME VOICE (ON OPEN & REFRESH)
+# 1. PAGE CONFIG & RELIABLE AI WELCOME VOICE
 # ==========================================================
 st.set_page_config(
     page_title="MuteSense | Lip-Reading AI",
@@ -17,25 +17,36 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-if "greeted" not in st.session_state:
-    st.session_state.greeted = True
-    components.html(
-        """<script>
-            function speakWelcome() {
-                if (window._msSpoke) return;
-                window._msSpoke = true;
+# Triggers "Welcome to MuteSense" on every page load/refresh
+# (If the browser blocks autoplay, it speaks automatically on your very first click/tap!)
+components.html(
+    """<script>
+        (function() {
+            const pWin = window.parent || window;
+            if (pWin._msWelcomeDone) return;
+            function playGreeting() {
+                if (pWin._msWelcomeDone) return;
                 try {
+                    const synth = pWin.speechSynthesis || window.speechSynthesis;
+                    if (!synth) return;
                     const msg = new SpeechSynthesisUtterance("Welcome to MuteSense");
                     msg.rate = 0.95;
-                    window.speechSynthesis.cancel();
-                    window.speechSynthesis.speak(msg);
+                    msg.pitch = 1.0;
+                    msg.volume = 1.0;
+                    msg.onstart = () => { pWin._msWelcomeDone = true; };
+                    synth.cancel();
+                    synth.speak(msg);
                 } catch (e) {}
             }
-            speakWelcome();
-            try { window.parent.document.addEventListener('click', speakWelcome, { once: true }); } catch (e) {}
-        </script>""",
-        height=0,
-    )
+            playGreeting();
+            try {
+                pWin.document.addEventListener("pointerdown", playGreeting, { once: true });
+                pWin.document.addEventListener("keydown", playGreeting, { once: true });
+            } catch (e) {}
+        })();
+    </script>""",
+    height=0,
+)
 
 bg_css = """
     background:
@@ -302,7 +313,7 @@ _, c_voice, _ = st.columns([1.8, 1, 1.8])
 with c_voice:
     if st.button("🔊 Play Welcome Voice"):
         components.html(
-            '<script>window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance("Welcome to MuteSense"));</script>',
+            '<script>const s = (window.parent||window).speechSynthesis; s.cancel(); s.speak(new SpeechSynthesisUtterance("Welcome to MuteSense"));</script>',
             height=0,
         )
 
@@ -382,7 +393,7 @@ with tab_upload:
 with tab_live:
     st.markdown(
         '<div class="studio-card"><h4>📡 AI Live Lip Tracker, Mood Scanner & Train/Test</h4>'
-        '<p>Click <b>Train Live</b>, say the word, then click <b>Stop</b> — it automatically saves into the database so <b>Test Live</b> can predict it!</p></div>',
+        '<p>Predicts words <b>automatically in real time while you speak</b> and logs everything you say in the Spoken Words Transcript!</p></div>',
         unsafe_allow_html=True
     )
     components.html("""
@@ -401,18 +412,24 @@ with tab_live:
         </div>
 
         <video id="vid" autoplay playsinline style="display:none;"></video>
-        <canvas id="canvas" width="640" height="400" style="width:100%; max-width:640px; border-radius:12px; border:2px solid #a855f7; box-shadow:0 0 24px rgba(168,85,247,0.35); background:#050208;"></canvas>
+        <canvas id="canvas" width="640" height="390" style="width:100%; max-width:640px; border-radius:12px; border:2px solid #a855f7; box-shadow:0 0 24px rgba(168,85,247,0.35); background:#050208;"></canvas>
 
         <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:20px; margin:12px 0; font-size:15px;">
             <div>Mood: <strong id="moodEl" style="color:#c084fc;">Waiting...</strong></div>
             <div>Lip Open: <strong id="openEl" style="color:#60a5fa;">0.000</strong></div>
-            <div>Status / Prediction: <strong id="predEl" style="color:#34d399;">Ready</strong></div>
+            <div>Live Result: <strong id="predEl" style="color:#34d399;">Ready</strong></div>
         </div>
 
         <div style="max-width:640px; margin:0 auto;">
-            <div style="font-size:12px; color:#d8b4fe; text-align:left; margin-bottom:4px;">LIVE LIP MOTION WAVEFORM</div>
-            <canvas id="graph" width="640" height="90" style="width:100%; border-radius:8px; background:#090512; border:1px solid #a855f755;"></canvas>
+            <div style="font-size:11px; color:#d8b4fe; text-align:left; margin-bottom:4px; letter-spacing:1px;">LIVE LIP MOTION WAVEFORM</div>
+            <canvas id="graph" width="640" height="110" style="width:100%; border-radius:10px; background:#090512; border:1px solid #a855f766;"></canvas>
         </div>
+
+        <div style="max-width:640px; margin:10px auto 0; background:rgba(20,10,38,0.85); border:1px solid #a855f755; border-radius:10px; padding:8px 12px; text-align:left;">
+            <div style="font-size:11px; color:#c084fc; letter-spacing:1px;">SPOKEN WORDS TRANSCRIPT</div>
+            <div id="transcriptEl" style="font-size:14px; color:#f3e8ff; min-height:20px; margin-top:4px;">—</div>
+        </div>
+
         <div id="trainedList" style="margin-top:8px; font-size:12px; color:#d8b4fe;"></div>
     </div>
 
@@ -427,13 +444,14 @@ with tab_live:
         const moodEl = document.getElementById('moodEl');
         const openEl = document.getElementById('openEl');
         const predEl = document.getElementById('predEl');
+        const transcriptEl = document.getElementById('transcriptEl');
         const wordInput = document.getElementById('wordInput');
         const langSelect = document.getElementById('langSelect');
         const trainedList = document.getElementById('trainedList');
 
         let landmarker = null, stream = null, running = false;
         let history = new Array(80).fill(0);
-        let captureMode = null, captureFrames = [];
+        let captureMode = null, captureFrames = [], sessionWords = [], lastAutoPred = "";
         let liveDB = JSON.parse(localStorage.getItem('mutesense_live_db') || '[]');
 
         function updateDBList() {
@@ -480,46 +498,55 @@ with tab_live:
             return a.reduce((s, v, i) => s + v * (b[i] || 0), 0);
         }
 
-        function finalizeCapture() {
-            if (!captureMode || captureFrames.length < 3) {
-                captureMode = null; captureFrames = [];
-                return;
-            }
-            const vec = resample(captureFrames, 16);
-            const lang = langSelect.value;
-            if (captureMode === 'train') {
-                const w = `[${lang}] ${(wordInput.value || 'Word').trim()}`;
-                liveDB.push({ word: w, vec });
-                localStorage.setItem('mutesense_live_db', JSON.stringify(liveDB));
-                updateDBList();
-                predEl.textContent = `✅ Saved "${w}" (${captureFrames.length} frames)`;
-            } else {
-                if (!liveDB.length) {
-                    predEl.textContent = "Train a word first!";
-                } else {
-                    let bestW = "", bestS = -1;
-                    liveDB.forEach(item => {
-                        const s = cosine(vec, item.vec);
-                        if (s > bestS) { bestS = s; bestW = item.word; }
-                    });
-                    predEl.textContent = `🗣️ ${bestW} (${(bestS * 100).toFixed(0)}%)`;
-                }
-            }
-            captureMode = null;
-            captureFrames = [];
+        function predictFromFrames(frames) {
+            if (!liveDB.length || frames.length < 10) return null;
+            const vec = resample(frames, 16);
+            let bestW = "", bestS = -1;
+            liveDB.forEach(item => {
+                const s = cosine(vec, item.vec);
+                if (s > bestS) { bestS = s; bestW = item.word; }
+            });
+            return { word: bestW, conf: bestS * 100 };
         }
 
         function drawGraph() {
-            gCtx.clearRect(0, 0, gCanvas.width, gCanvas.height);
-            gCtx.strokeStyle = "#c084fc";
-            gCtx.lineWidth = 2;
+            const w = gCanvas.width, h = gCanvas.height;
+            gCtx.clearRect(0, 0, w, h);
+            gCtx.strokeStyle = "rgba(168, 85, 247, 0.16)";
+            gCtx.lineWidth = 1;
+            for (let y = 22; y < h; y += 22) {
+                gCtx.beginPath(); gCtx.moveTo(0, y); gCtx.lineTo(w, y); gCtx.stroke();
+            }
+            const pts = history.map((v, i) => ({
+                x: (i / (history.length - 1)) * w,
+                y: h - Math.min(1, v * 9) * (h - 18) - 8
+            }));
+            const fillGrad = gCtx.createLinearGradient(0, 0, 0, h);
+            fillGrad.addColorStop(0, "rgba(192, 132, 252, 0.45)");
+            fillGrad.addColorStop(1, "rgba(59, 130, 246, 0.03)");
             gCtx.beginPath();
-            history.forEach((v, i) => {
-                const x = (i / (history.length - 1)) * gCanvas.width;
-                const y = gCanvas.height - Math.min(1, v * 8) * (gCanvas.height - 10) - 5;
-                if (i === 0) gCtx.moveTo(x, y); else gCtx.lineTo(x, y);
-            });
+            gCtx.moveTo(pts[0].x, h);
+            pts.forEach(p => gCtx.lineTo(p.x, p.y));
+            gCtx.lineTo(pts[pts.length - 1].x, h);
+            gCtx.closePath();
+            gCtx.fillStyle = fillGrad;
+            gCtx.fill();
+
+            const lineGrad = gCtx.createLinearGradient(0, 0, w, 0);
+            lineGrad.addColorStop(0, "#7e22ce");
+            lineGrad.addColorStop(0.5, "#c084fc");
+            lineGrad.addColorStop(1, "#60a5fa");
+            gCtx.strokeStyle = lineGrad;
+            gCtx.lineWidth = 2.6;
+            gCtx.beginPath();
+            pts.forEach((p, i) => i === 0 ? gCtx.moveTo(p.x, p.y) : gCtx.lineTo(p.x, p.y));
             gCtx.stroke();
+
+            const tip = pts[pts.length - 1];
+            gCtx.fillStyle = "#e9d5ff";
+            gCtx.beginPath();
+            gCtx.arc(tip.x - 2, tip.y, 4, 0, Math.PI * 2);
+            gCtx.fill();
         }
 
         const lipOuter = [61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185,61];
@@ -546,9 +573,26 @@ with tab_live:
                     history.push(openVal); history.shift(); drawGraph();
                     moodEl.textContent = detectMood(res.faceBlendshapes);
 
-                    if (captureMode) {
+                    if (captureMode === 'train') {
                         captureFrames.push(openVal);
-                        predEl.textContent = `${captureMode === 'train' ? 'Recording' : 'Scanning'} (${captureFrames.length} frames)...`;
+                        predEl.textContent = `Recording (${captureFrames.length} frames)...`;
+                    } else if (captureMode === 'test') {
+                        captureFrames.push(openVal);
+                        if (captureFrames.length >= 25) {
+                            const maxOpen = Math.max(...captureFrames);
+                            if (maxOpen > 0.015) {
+                                const resP = predictFromFrames(captureFrames);
+                                if (resP) {
+                                    predEl.textContent = `🗣️ ${resP.word} (${resP.conf.toFixed(0)}%)`;
+                                    if (resP.word !== lastAutoPred) {
+                                        sessionWords.push(resP.word);
+                                        transcriptEl.textContent = sessionWords.join(" → ");
+                                        lastAutoPred = resP.word;
+                                    }
+                                }
+                            }
+                            captureFrames = [];
+                        }
                     }
                 }
             }
@@ -565,7 +609,16 @@ with tab_live:
             requestAnimationFrame(loop);
         };
         document.getElementById('stopBtn').onclick = () => {
-            finalizeCapture();
+            if (captureMode === 'train' && captureFrames.length >= 3) {
+                const w = `[${langSelect.value}] ${(wordInput.value || 'Word').trim()}`;
+                liveDB.push({ word: w, vec: resample(captureFrames, 16) });
+                localStorage.setItem('mutesense_live_db', JSON.stringify(liveDB));
+                updateDBList();
+                predEl.textContent = `✅ Saved "${w}"`;
+            } else if (captureMode === 'test') {
+                predEl.textContent = sessionWords.length ? `Session done (${sessionWords.length} words)` : "Stopped";
+            }
+            captureMode = null; captureFrames = [];
             running = false;
             if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
             moodEl.textContent = "Stopped";
@@ -578,8 +631,10 @@ with tab_live:
         };
         document.getElementById('testBtn').onclick = () => {
             if (!running) { predEl.textContent = "Click Start first!"; return; }
-            captureMode = 'test'; captureFrames = [];
-            predEl.textContent = "Scanning... click Stop & Save to predict!";
+            if (!liveDB.length) { predEl.textContent = "Train a word first!"; return; }
+            captureMode = 'test'; captureFrames = []; sessionWords = []; lastAutoPred = "";
+            transcriptEl.textContent = "Listening to your lips...";
+            predEl.textContent = "Scanning live...";
         };
     </script>
-    """, height=640)
+    """, height=690)
