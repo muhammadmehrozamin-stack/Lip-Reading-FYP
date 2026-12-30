@@ -376,21 +376,21 @@ with tab_upload:
 
 with tab_live:
     st.markdown(
-        '<div class="studio-card"><h4>📡 AI Live Lip Tracker — Whisper-Sensitive Train & Test</h4>'
-        '<p>Use the <b>Train</b> box to save words into the Live Database, then switch to <b>Test Live</b> to get instant answers even when whispering softly!</p></div>',
+        '<div class="studio-card"><h4>📡 AI Live Lip Tracker — Auto-Save Train & Whisper-Sensitive Test</h4>'
+        '<p><b>Train Live</b> automatically stops &amp; saves after 60 frames (~2 seconds). Then click <b>Test Live</b> for instant automatic predictions!</p></div>',
         unsafe_allow_html=True
     )
     components.html("""
     <div style="font-family:sans-serif; color:#f3e8ff; background:rgba(15,8,28,0.88); border:1px solid #a855f766; border-radius:14px; padding:16px; text-align:center;">
         <div style="margin-bottom:10px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px;">
             <button id="startBtn" style="background:linear-gradient(135deg,#7e22ce,#a855f7,#3b82f6); color:#fff; border:none; padding:9px 20px; border-radius:9px; font-weight:700; cursor:pointer;">▶ Start AI Tracker</button>
-            <button id="stopBtn" style="background:rgba(40,20,70,0.9); color:#e9d5ff; border:1px solid #a855f788; padding:9px 18px; border-radius:9px; font-weight:700; cursor:pointer;">⏹ Stop &amp; Save</button>
+            <button id="stopBtn" style="background:rgba(40,20,70,0.9); color:#e9d5ff; border:1px solid #a855f788; padding:9px 18px; border-radius:9px; font-weight:700; cursor:pointer;">⏹ Stop</button>
             <button id="clearDbBtn" style="background:rgba(90,20,40,0.85); color:#fecdd3; border:1px solid #fb718566; padding:9px 14px; border-radius:9px; font-weight:600; cursor:pointer;">🗑 Clear Live DB</button>
         </div>
 
         <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin-bottom:12px;">
             <div style="background:rgba(88,28,135,0.28); border:1px solid #a855f766; border-radius:10px; padding:8px 12px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-                <span style="font-size:11px; color:#c084fc; font-weight:700;">TRAIN:</span>
+                <span style="font-size:11px; color:#c084fc; font-weight:700;">TRAIN (2s Auto-Save):</span>
                 <select id="langSelect" style="background:#140d21; color:#e9d5ff; border:1px solid #a855f788; padding:6px 8px; border-radius:7px;">
                     <option value="English">🌐 English</option>
                     <option value="Urdu">🌐 Urdu</option>
@@ -550,7 +550,15 @@ with tab_live:
 
                     if (captureMode === 'train') {
                         captureFrames.push(openVal);
-                        predEl.textContent = `Recording (${captureFrames.length} frames)...`;
+                        predEl.textContent = `Recording (${captureFrames.length}/60 frames)...`;
+                        if (captureFrames.length >= 60) {
+                            const w = `[${langSelect.value}] ${(wordInput.value || 'Word').trim()}`;
+                            liveDB.push({ word: w, vec: resample(captureFrames, 16) });
+                            localStorage.setItem('mutesense_live_db', JSON.stringify(liveDB));
+                            updateDBList();
+                            predEl.textContent = `✅ Auto-saved "${w}"!`;
+                            captureMode = null; captureFrames = [];
+                        }
                     } else if (captureMode === 'test') {
                         captureFrames.push(openVal);
                         if (captureFrames.length >= 20) {
@@ -585,19 +593,11 @@ with tab_live:
             requestAnimationFrame(loop);
         };
         document.getElementById('stopBtn').onclick = () => {
-            if (captureMode === 'train' && captureFrames.length >= 3) {
-                const w = `[${langSelect.value}] ${(wordInput.value || 'Word').trim()}`;
-                liveDB.push({ word: w, vec: resample(captureFrames, 16) });
-                localStorage.setItem('mutesense_live_db', JSON.stringify(liveDB));
-                updateDBList();
-                predEl.textContent = `✅ Saved "${w}"`;
-            } else if (captureMode === 'test') {
-                predEl.textContent = sessionWords.length ? `Session done (${sessionWords.length} words)` : "Stopped";
-            }
             captureMode = null; captureFrames = [];
             running = false;
             if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
             moodEl.textContent = "Stopped";
+            predEl.textContent = "Stopped";
         };
         document.getElementById('clearDbBtn').onclick = () => {
             liveDB = [];
@@ -609,7 +609,7 @@ with tab_live:
             if (!running) { predEl.textContent = "Click Start first!"; return; }
             if (!wordInput.value.trim()) { predEl.textContent = "Type a word first!"; return; }
             captureMode = 'train'; captureFrames = [];
-            predEl.textContent = "Recording... click Stop & Save when done!";
+            predEl.textContent = "Recording (0/60)...";
         };
         document.getElementById('testBtn').onclick = () => {
             if (!running) { predEl.textContent = "Click Start first!"; return; }
