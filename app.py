@@ -8,7 +8,7 @@ import json
 import base64
 
 # ==========================================================
-# 1. PAGE CONFIG & AI WELCOME VOICE
+# 1. PAGE CONFIG & AI WELCOME VOICE (ON OPEN & REFRESH)
 # ==========================================================
 st.set_page_config(
     page_title="MuteSense | Lip-Reading AI",
@@ -21,16 +21,22 @@ if "greeted" not in st.session_state:
     st.session_state.greeted = True
     components.html(
         """<script>
-            try {
-                const msg = new SpeechSynthesisUtterance("Welcome to MuteSense");
-                msg.rate = 0.95;
-                window.speechSynthesis.speak(msg);
-            } catch (e) {}
+            function speakWelcome() {
+                if (window._msSpoke) return;
+                window._msSpoke = true;
+                try {
+                    const msg = new SpeechSynthesisUtterance("Welcome to MuteSense");
+                    msg.rate = 0.95;
+                    window.speechSynthesis.cancel();
+                    window.speechSynthesis.speak(msg);
+                } catch (e) {}
+            }
+            speakWelcome();
+            try { window.parent.document.addEventListener('click', speakWelcome, { once: true }); } catch (e) {}
         </script>""",
         height=0,
     )
 
-# Optional exact wallpaper (upload your wave image to GitHub as bg.jpg)
 bg_css = """
     background:
         radial-gradient(ellipse at 20% 0%, rgba(168, 85, 247, 0.42) 0%, transparent 50%),
@@ -43,9 +49,7 @@ if os.path.exists("bg.jpg"):
         b64_bg = base64.b64encode(f.read()).decode()
     bg_css = f"""
         background-image: linear-gradient(rgba(5,2,10,0.45), rgba(0,0,0,0.85)), url("data:image/jpeg;base64,{b64_bg}") !important;
-        background-size: cover !important;
-        background-position: center !important;
-        background-attachment: fixed !important;
+        background-size: cover !important; background-position: center !important; background-attachment: fixed !important;
     """
 
 # ==========================================================
@@ -65,13 +69,11 @@ st.markdown(f"""
     header[data-testid="stHeader"] {{ background: transparent !important; }}
     .main, .block-container {{ background: transparent !important; }}
     section[data-testid="stSidebar"] {{
-        background: rgba(10, 5, 20, 0.88) !important;
-        backdrop-filter: blur(12px);
+        background: rgba(10, 5, 20, 0.88) !important; backdrop-filter: blur(12px);
         border-right: 1px solid rgba(168, 85, 247, 0.35);
     }}
     section[data-testid="stSidebar"] * {{ color: #f3e8ff !important; }}
-
-    .ms-hero {{ text-align: center; padding: 8px 0 12px 0; animation: fadeSlideIn 0.8s ease-out; }}
+    .ms-hero {{ text-align: center; padding: 6px 0 10px 0; animation: fadeSlideIn 0.8s ease-out; }}
     .ms-title {{
         font-size: 3.1rem !important; font-weight: 900 !important;
         background: linear-gradient(90deg, #e9d5ff, #c084fc, #60a5fa);
@@ -84,7 +86,6 @@ st.markdown(f"""
         border: 1px solid rgba(192, 132, 252, 0.55); border-radius: 999px;
         padding: 3px 14px; font-size: 0.76rem; font-weight: 600; margin: 0 4px;
     }}
-
     .stTabs [data-baseweb="tab-list"] {{ gap: 10px; border-bottom: 1px solid rgba(168, 85, 247, 0.25); padding-bottom: 8px; }}
     .stTabs [data-baseweb="tab"] {{
         background: rgba(20, 12, 36, 0.72) !important; color: #d8b4fe !important;
@@ -97,7 +98,6 @@ st.markdown(f"""
         box-shadow: 0 0 18px rgba(168, 85, 247, 0.55);
     }}
     .stTabs [aria-selected="true"] * {{ color: #ffffff !important; }}
-
     .stButton > button,
     [data-testid="stFileUploaderDropzone"] button,
     [data-testid="stBaseButton-secondary"] {{
@@ -105,17 +105,10 @@ st.markdown(f"""
         color: #ffffff !important; border: 1px solid rgba(216, 180, 254, 0.5) !important;
         border-radius: 10px !important; font-weight: 700 !important;
         padding: 9px 22px !important; box-shadow: 0 4px 16px rgba(147, 51, 234, 0.4) !important;
-        transition: all 0.2s ease;
-    }}
-    .stButton > button:hover,
-    [data-testid="stFileUploaderDropzone"] button:hover {{
-        background: linear-gradient(135deg, #9333ea, #c084fc, #6366f1) !important;
-        box-shadow: 0 6px 24px rgba(192, 132, 252, 0.7) !important;
     }}
     .stButton > button *,
     [data-testid="stFileUploaderDropzone"] button *,
     [data-testid="stBaseButton-secondary"] * {{ color: #ffffff !important; }}
-
     h2, h3, h4 {{ color: #d8b4fe !important; }}
     p, label, span, .stMarkdown, .stCaption {{ color: #f3e8ff !important; }}
     .stTextInput input, div[data-baseweb="select"] > div {{
@@ -126,8 +119,7 @@ st.markdown(f"""
         background: rgba(18, 10, 32, 0.72) !important;
         border: 1.5px dashed rgba(192, 132, 252, 0.65) !important; border-radius: 12px !important;
     }}
-    div[data-testid="stAlert"],
-    [data-testid="stSidebar"] [data-testid="stAlert"] {{
+    div[data-testid="stAlert"], [data-testid="stSidebar"] [data-testid="stAlert"] {{
         background: rgba(24, 12, 46, 0.78) !important;
         border: 1px solid rgba(168, 85, 247, 0.45) !important; border-radius: 12px !important;
     }}
@@ -175,8 +167,7 @@ def detect_face_lip_expression(frame):
     annotated = rgb.copy()
     if not HAS_CASCADE or FACE_CASCADE is None:
         h, w, _ = frame.shape
-        lx1, lx2 = int(w * 0.25), int(w * 0.75)
-        ly1, ly2 = int(h * 0.45), int(h * 0.85)
+        lx1, lx2, ly1, ly2 = int(w * 0.25), int(w * 0.75), int(h * 0.45), int(h * 0.85)
         cv2.rectangle(annotated, (lx1, ly1), (lx2, ly2), (192, 132, 252), 2)
         return rgb[ly1:ly2, lx1:lx2], gray[ly1:ly2, lx1:lx2], annotated, "Active Speaking"
     faces = FACE_CASCADE.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(80, 80))
@@ -184,15 +175,12 @@ def detect_face_lip_expression(frame):
         return None, None, annotated, "No face detected"
     x, y, w, h = max(faces, key=lambda b: b[2] * b[3])
     cv2.rectangle(annotated, (x, y), (x + w, y + h), (168, 85, 247), 2)
-    lx1, lx2 = x + int(w * 0.25), x + int(w * 0.75)
-    ly1, ly2 = y + int(h * 0.55), y + int(h * 0.85)
+    lx1, lx2, ly1, ly2 = x + int(w * 0.25), x + int(w * 0.75), y + int(h * 0.55), y + int(h * 0.85)
     cv2.rectangle(annotated, (lx1, ly1), (lx2, ly2), (96, 165, 250), 2)
     smiles = SMILE_CASCADE.detectMultiScale(gray[y:y+h, x:x+w], scaleFactor=1.7, minNeighbors=20)
     expr = "Smiling / Happy" if len(smiles) > 0 else "Neutral / Focused"
     lip_rgb, lip_gray = rgb[ly1:ly2, lx1:lx2], gray[ly1:ly2, lx1:lx2]
-    if lip_rgb.size == 0:
-        return None, None, annotated, expr
-    return lip_rgb, lip_gray, annotated, expr
+    return (None, None, annotated, expr) if lip_rgb.size == 0 else (lip_rgb, lip_gray, annotated, expr)
 
 def build_motion_vector(frame_diffs):
     diffs_arr = np.array(frame_diffs)
@@ -203,8 +191,7 @@ def build_motion_vector(frame_diffs):
 
 def extract_from_video(video_path):
     cap = cv2.VideoCapture(video_path)
-    total_frames = 0
-    lip_crops, frame_diffs, motion_scores, expressions = [], [], [], []
+    total_frames, lip_crops, frame_diffs, motion_scores, expressions = 0, [], [], [], []
     sample_annotated, prev_lip = None, None
     while cap.isOpened():
         ret, frame = cap.read()
@@ -231,8 +218,7 @@ def extract_from_video(video_path):
     return build_motion_vector(frame_diffs), total_frames, lip_crops, motion_scores, sample_annotated, dom_expr
 
 def extract_from_images(image_bytes_list):
-    lip_crops, frame_diffs, motion_scores = [], [], []
-    prev_lip = None
+    lip_crops, frame_diffs, motion_scores, prev_lip = [], [], [], None
     for raw in image_bytes_list:
         frame = cv2.imdecode(np.asarray(bytearray(raw), dtype=np.uint8), 1)
         if frame is None:
@@ -247,9 +233,7 @@ def extract_from_images(image_bytes_list):
             frame_diffs.append(diff)
             motion_scores.append(float(np.mean(diff) * 100.0))
         prev_lip = lip_small
-    if not frame_diffs:
-        return None, lip_crops, motion_scores
-    return build_motion_vector(frame_diffs), lip_crops, motion_scores
+    return (None, lip_crops, motion_scores) if not frame_diffs else (build_motion_vector(frame_diffs), lip_crops, motion_scores)
 
 def predict_word(vec, dataset, lang_filter=None):
     pool = [d for d in dataset if (not lang_filter or d.get("language", "English") == lang_filter)] or dataset
@@ -284,16 +268,28 @@ def render_telemetry_dashboard(annotated, crops, motions, expression, status_msg
                 col.image(crops[fi], use_container_width=True)
 
 # ==========================================================
-# 5. HERO HEADER, LOGO & SIDEBAR
+# 5. INLINE SVG LOGO, ANIMATED HEADER & SIDEBAR
 # ==========================================================
-logo_path = next((p for p in ["logo.jpg", "logo.png", "MuteSense.png"] if os.path.exists(p)), None)
-if logo_path:
-    _, c_logo, _ = st.columns([1.7, 1, 1.7])
-    with c_logo:
-        st.image(logo_path, width=165)
-
 st.markdown("""
 <div class="ms-hero">
+    <div style="text-align:center; margin-bottom:2px;">
+        <svg width="115" height="72" viewBox="0 0 220 140" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="msGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" style="stop-color:#9333ea"/>
+                    <stop offset="50%" style="stop-color:#c084fc"/>
+                    <stop offset="100%" style="stop-color:#60a5fa"/>
+                </linearGradient>
+            </defs>
+            <path d="M25,70 Q65,20 110,42 Q155,20 195,70 Q155,118 110,118 Q65,118 25,70 Z" fill="none" stroke="url(#msGrad)" stroke-width="5"/>
+            <path d="M40,70 Q110,55 180,70 Q110,88 40,70 Z" fill="none" stroke="#c084fc" stroke-width="3"/>
+            <line x1="10" y1="70" x2="25" y2="70" stroke="#a855f7" stroke-width="4" stroke-linecap="round"/>
+            <line x1="195" y1="70" x2="210" y2="70" stroke="#60a5fa" stroke-width="4" stroke-linecap="round"/>
+            <line x1="80" y1="54" x2="80" y2="86" stroke="#e9d5ff" stroke-width="3" stroke-linecap="round"/>
+            <line x1="110" y1="48" x2="110" y2="92" stroke="#c084fc" stroke-width="3" stroke-linecap="round"/>
+            <line x1="140" y1="54" x2="140" y2="86" stroke="#60a5fa" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+    </div>
     <div class="ms-title">MuteSense</div>
     <p class="ms-author">Made by <strong>Muhammad Mehrose Amin</strong></p>
     <span class="ms-badge">URDU &amp; ENGLISH</span>
@@ -306,17 +302,15 @@ _, c_voice, _ = st.columns([1.8, 1, 1.8])
 with c_voice:
     if st.button("🔊 Play Welcome Voice"):
         components.html(
-            '<script>window.speechSynthesis.speak(new SpeechSynthesisUtterance("Welcome to MuteSense"));</script>',
+            '<script>window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance("Welcome to MuteSense"));</script>',
             height=0,
         )
 
 dataset = load_dataset()
 with st.sidebar:
-    if logo_path:
-        st.image(logo_path, use_container_width=True)
     st.header("💜 Learned Words")
     if not dataset:
-        st.info("No words learned yet. Train your first word in the Upload tab!")
+        st.info("No words learned yet. Train your first word in Upload or Live tab!")
     else:
         counts = {}
         for item in dataset:
@@ -339,11 +333,7 @@ with tab_upload:
     with col_lang:
         up_lang = st.selectbox("🌐 Select Language:", ["English", "Urdu", "Other"], key="up_lang")
     with col_mode:
-        mode = st.radio(
-            "Select Phase:",
-            ["Train from Video", "Train from Urdu/English Image Collection", "Test / Predict Video"],
-            horizontal=True
-        )
+        mode = st.radio("Select Phase:", ["Train from Video", "Train from Urdu/English Image Collection", "Test / Predict Video"], horizontal=True)
 
     if mode == "Train from Video":
         word = st.text_input(f"{up_lang} Word Label (e.g., Salam, Pani, Hello)")
@@ -354,7 +344,7 @@ with tab_upload:
             with st.spinner("Scanning lip movement frame by frame..."):
                 vec, total, crops, motions, ann, expr = extract_from_video(tfile.name)
             if vec is None:
-                st.error("Not enough clear lip frames detected. Try a brighter, front-facing video.")
+                st.error("Not enough clear lip frames detected.")
             else:
                 n = sum(1 for d in dataset if d["word"] == word.strip()) + 1
                 saved_dir = save_lip_frames(word, crops, f"{up_lang}_vid_{n}")
@@ -392,20 +382,20 @@ with tab_upload:
 with tab_live:
     st.markdown(
         '<div class="studio-card"><h4>📡 AI Live Lip Tracker, Mood Scanner & Train/Test</h4>'
-        '<p>Locks directly onto your lips using MediaPipe AI, tracks your mood in real time, plots your live motion graph, and lets you Train & Test in <b>English, Urdu, or Other</b>!</p></div>',
+        '<p>Click <b>Train Live</b>, say the word, then click <b>Stop</b> — it automatically saves into the database so <b>Test Live</b> can predict it!</p></div>',
         unsafe_allow_html=True
     )
     components.html("""
     <div style="font-family:sans-serif; color:#f3e8ff; background:rgba(15,8,28,0.88); border:1px solid #a855f766; border-radius:14px; padding:16px; text-align:center;">
         <div style="margin-bottom:10px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; align-items:center;">
-            <button id="startBtn" style="background:linear-gradient(135deg,#7e22ce,#a855f7,#3b82f6); color:#fff; border:none; padding:9px 20px; border-radius:9px; font-weight:700; cursor:pointer;">▶ Start AI Tracker</button>
-            <button id="stopBtn" style="background:rgba(40,20,70,0.9); color:#e9d5ff; border:1px solid #a855f788; padding:9px 18px; border-radius:9px; font-weight:700; cursor:pointer;">⏹ Stop</button>
+            <button id="startBtn" style="background:linear-gradient(135deg,#7e22ce,#a855f7,#3b82f6); color:#fff; border:none; padding:9px 18px; border-radius:9px; font-weight:700; cursor:pointer;">▶ Start AI Tracker</button>
+            <button id="stopBtn" style="background:rgba(40,20,70,0.9); color:#e9d5ff; border:1px solid #a855f788; padding:9px 16px; border-radius:9px; font-weight:700; cursor:pointer;">⏹ Stop &amp; Save</button>
             <select id="langSelect" style="background:#140d21; color:#e9d5ff; border:1px solid #a855f788; padding:8px 10px; border-radius:8px; font-weight:600;">
                 <option value="English">🌐 English</option>
                 <option value="Urdu">🌐 Urdu</option>
                 <option value="Other">🌐 Other</option>
             </select>
-            <input id="wordInput" type="text" placeholder="Word (e.g. Salam, Hello)" style="background:#140d21; color:#fff; border:1px solid #a855f788; padding:8px 12px; border-radius:8px; width:165px;" />
+            <input id="wordInput" type="text" placeholder="Word (e.g. Hello, Salam)" style="background:#140d21; color:#fff; border:1px solid #a855f788; padding:8px 12px; border-radius:8px; width:165px;" />
             <button id="trainBtn" style="background:#6d28d9; color:#fff; border:1px solid #c084fc; padding:9px 16px; border-radius:9px; font-weight:700; cursor:pointer;">🎓 Train Live</button>
             <button id="testBtn" style="background:#2563eb; color:#fff; border:1px solid #93c5fd; padding:9px 16px; border-radius:9px; font-weight:700; cursor:pointer;">🔍 Test Live</button>
         </div>
@@ -415,8 +405,8 @@ with tab_live:
 
         <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:20px; margin:12px 0; font-size:15px;">
             <div>Mood: <strong id="moodEl" style="color:#c084fc;">Waiting...</strong></div>
-            <div>Lip Open: <strong id="openEl" style="color:#60a5fa;">0.00</strong></div>
-            <div>Prediction: <strong id="predEl" style="color:#34d399;">—</strong></div>
+            <div>Lip Open: <strong id="openEl" style="color:#60a5fa;">0.000</strong></div>
+            <div>Status / Prediction: <strong id="predEl" style="color:#34d399;">Ready</strong></div>
         </div>
 
         <div style="max-width:640px; margin:0 auto;">
@@ -443,14 +433,14 @@ with tab_live:
 
         let landmarker = null, stream = null, running = false;
         let history = new Array(80).fill(0);
-        let captureMode = null, captureFrames = [], captureTarget = 45;
+        let captureMode = null, captureFrames = [];
         let liveDB = JSON.parse(localStorage.getItem('mutesense_live_db') || '[]');
 
         function updateDBList() {
             const counts = {};
             liveDB.forEach(d => counts[d.word] = (counts[d.word] || 0) + 1);
             const txt = Object.entries(counts).map(([w, c]) => `${w} (${c})`).join(' • ');
-            trainedList.textContent = txt ? `Live Learned Words: ${txt}` : 'No live words trained yet.';
+            trainedList.textContent = txt ? `Live Database Words: ${txt}` : 'No live words trained yet.';
         }
         updateDBList();
 
@@ -459,17 +449,13 @@ with tab_live:
             moodEl.textContent = "Loading AI...";
             const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
             landmarker = await FaceLandmarker.createFromOptions(vision, {
-                baseOptions: {
-                    modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
-                },
-                outputFaceBlendshapes: true,
-                runningMode: "VIDEO",
-                numFaces: 1
+                baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task" },
+                outputFaceBlendshapes: true, runningMode: "VIDEO", numFaces: 1
             });
         }
 
         function detectMood(blendshapes) {
-            if (!blendshapes || !blendshapes.length) return "Neutral / Calm";
+            if (!blendshapes || !blendshapes.length) return "😐 Neutral / Calm";
             const map = {};
             blendshapes[0].categories.forEach(c => map[c.categoryName] = c.score);
             const smile = ((map.mouthSmileLeft || 0) + (map.mouthSmileRight || 0)) / 2;
@@ -485,16 +471,42 @@ with tab_live:
 
         function resample(arr, n = 16) {
             const out = [];
-            for (let i = 0; i < n; i++) {
-                const idx = Math.floor(i * (arr.length - 1) / (n - 1));
-                out.push(arr[idx] || 0);
-            }
+            for (let i = 0; i < n; i++) out.push(arr[Math.floor(i * (arr.length - 1) / (n - 1))] || 0);
             const mag = Math.sqrt(out.reduce((s, v) => s + v * v, 0)) + 1e-6;
             return out.map(v => v / mag);
         }
 
         function cosine(a, b) {
             return a.reduce((s, v, i) => s + v * (b[i] || 0), 0);
+        }
+
+        function finalizeCapture() {
+            if (!captureMode || captureFrames.length < 3) {
+                captureMode = null; captureFrames = [];
+                return;
+            }
+            const vec = resample(captureFrames, 16);
+            const lang = langSelect.value;
+            if (captureMode === 'train') {
+                const w = `[${lang}] ${(wordInput.value || 'Word').trim()}`;
+                liveDB.push({ word: w, vec });
+                localStorage.setItem('mutesense_live_db', JSON.stringify(liveDB));
+                updateDBList();
+                predEl.textContent = `✅ Saved "${w}" (${captureFrames.length} frames)`;
+            } else {
+                if (!liveDB.length) {
+                    predEl.textContent = "Train a word first!";
+                } else {
+                    let bestW = "", bestS = -1;
+                    liveDB.forEach(item => {
+                        const s = cosine(vec, item.vec);
+                        if (s > bestS) { bestS = s; bestW = item.word; }
+                    });
+                    predEl.textContent = `🗣️ ${bestW} (${(bestS * 100).toFixed(0)}%)`;
+                }
+            }
+            captureMode = null;
+            captureFrames = [];
         }
 
         function drawGraph() {
@@ -531,38 +543,12 @@ with tab_live:
 
                     const openVal = Math.abs(lm[14].y - lm[13].y);
                     openEl.textContent = openVal.toFixed(3);
-                    history.push(openVal);
-                    history.shift();
-                    drawGraph();
+                    history.push(openVal); history.shift(); drawGraph();
                     moodEl.textContent = detectMood(res.faceBlendshapes);
 
                     if (captureMode) {
                         captureFrames.push(openVal);
-                        predEl.textContent = `${captureMode === 'train' ? 'Recording' : 'Scanning'} (${captureFrames.length}/${captureTarget})...`;
-                        if (captureFrames.length >= captureTarget) {
-                            const vec = resample(captureFrames, 16);
-                            const lang = langSelect.value;
-                            if (captureMode === 'train') {
-                                const w = `[${lang}] ${(wordInput.value || 'word').trim()}`;
-                                liveDB.push({ word: w, vec });
-                                localStorage.setItem('mutesense_live_db', JSON.stringify(liveDB));
-                                updateDBList();
-                                predEl.textContent = `✅ Learned "${w}"`;
-                            } else {
-                                if (!liveDB.length) {
-                                    predEl.textContent = "Train a word first!";
-                                } else {
-                                    let bestW = "", bestS = -1;
-                                    liveDB.forEach(item => {
-                                        const s = cosine(vec, item.vec);
-                                        if (s > bestS) { bestS = s; bestW = item.word; }
-                                    });
-                                    predEl.textContent = `${bestW} (${(bestS * 100).toFixed(0)}%)`;
-                                }
-                            }
-                            captureMode = null;
-                            captureFrames = [];
-                        }
+                        predEl.textContent = `${captureMode === 'train' ? 'Recording' : 'Scanning'} (${captureFrames.length} frames)...`;
                     }
                 }
             }
@@ -571,24 +557,29 @@ with tab_live:
 
         document.getElementById('startBtn').onclick = async () => {
             await initModel();
+            if (stream) stream.getTracks().forEach(t => t.stop());
             stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
             vid.srcObject = stream;
             running = true;
+            predEl.textContent = "Tracking Live";
             requestAnimationFrame(loop);
         };
         document.getElementById('stopBtn').onclick = () => {
+            finalizeCapture();
             running = false;
-            if (stream) stream.getTracks().forEach(t => t.stop());
+            if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
             moodEl.textContent = "Stopped";
         };
         document.getElementById('trainBtn').onclick = () => {
             if (!running) { predEl.textContent = "Click Start first!"; return; }
             if (!wordInput.value.trim()) { predEl.textContent = "Type a word first!"; return; }
             captureMode = 'train'; captureFrames = [];
+            predEl.textContent = "Recording... click Stop & Save when done!";
         };
         document.getElementById('testBtn').onclick = () => {
             if (!running) { predEl.textContent = "Click Start first!"; return; }
             captureMode = 'test'; captureFrames = [];
+            predEl.textContent = "Scanning... click Stop & Save to predict!";
         };
     </script>
-    """, height=630)
+    """, height=640)
