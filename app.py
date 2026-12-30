@@ -30,7 +30,7 @@ if "greeted" not in st.session_state:
         height=0,
     )
 
-# Optional exact background image (upload your wallpaper as bg.jpg in GitHub)
+# Optional exact wallpaper (upload your wave image to GitHub as bg.jpg)
 bg_css = """
     background:
         radial-gradient(ellipse at 20% 0%, rgba(168, 85, 247, 0.42) 0%, transparent 50%),
@@ -71,113 +71,69 @@ st.markdown(f"""
     }}
     section[data-testid="stSidebar"] * {{ color: #f3e8ff !important; }}
 
-    /* Hero Header */
-    .ms-hero {{
-        text-align: center;
-        padding: 8px 0 12px 0;
-        animation: fadeSlideIn 0.8s ease-out;
-    }}
+    .ms-hero {{ text-align: center; padding: 8px 0 12px 0; animation: fadeSlideIn 0.8s ease-out; }}
     .ms-title {{
-        font-size: 3.1rem !important;
-        font-weight: 900 !important;
+        font-size: 3.1rem !important; font-weight: 900 !important;
         background: linear-gradient(90deg, #e9d5ff, #c084fc, #60a5fa);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        margin-bottom: 0;
-        animation: purpleGlow 3s ease-in-out infinite;
+        -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        margin-bottom: 0; animation: purpleGlow 3s ease-in-out infinite;
     }}
-    .ms-author {{
-        font-size: 1rem;
-        color: #d8b4fe;
-        margin: 2px 0 10px 0;
-        letter-spacing: 0.5px;
-    }}
+    .ms-author {{ font-size: 1rem; color: #d8b4fe; margin: 2px 0 10px 0; letter-spacing: 0.5px; }}
     .ms-badge {{
-        display: inline-block;
-        background: rgba(88, 28, 135, 0.45);
-        color: #f3e8ff;
-        border: 1px solid rgba(192, 132, 252, 0.55);
-        border-radius: 999px;
-        padding: 3px 14px;
-        font-size: 0.76rem;
-        font-weight: 600;
-        margin: 0 4px;
-        backdrop-filter: blur(6px);
+        display: inline-block; background: rgba(88, 28, 135, 0.45); color: #f3e8ff;
+        border: 1px solid rgba(192, 132, 252, 0.55); border-radius: 999px;
+        padding: 3px 14px; font-size: 0.76rem; font-weight: 600; margin: 0 4px;
     }}
 
-    /* Tabs */
-    .stTabs [data-baseweb="tab-list"] {{
-        gap: 10px; border-bottom: 1px solid rgba(168, 85, 247, 0.25); padding-bottom: 8px;
-    }}
+    .stTabs [data-baseweb="tab-list"] {{ gap: 10px; border-bottom: 1px solid rgba(168, 85, 247, 0.25); padding-bottom: 8px; }}
     .stTabs [data-baseweb="tab"] {{
-        background: rgba(20, 12, 36, 0.72) !important;
-        color: #d8b4fe !important;
-        border: 1px solid rgba(168, 85, 247, 0.4) !important;
-        border-radius: 10px !important;
-        padding: 8px 22px !important;
-        font-weight: 600;
-        backdrop-filter: blur(8px);
+        background: rgba(20, 12, 36, 0.72) !important; color: #d8b4fe !important;
+        border: 1px solid rgba(168, 85, 247, 0.4) !important; border-radius: 10px !important;
+        padding: 8px 22px !important; font-weight: 600;
     }}
     .stTabs [aria-selected="true"] {{
         background: linear-gradient(135deg, #7e22ce, #a855f7, #3b82f6) !important;
-        color: #ffffff !important;
-        border: 1px solid #e9d5ff !important;
+        color: #ffffff !important; border: 1px solid #e9d5ff !important;
         box-shadow: 0 0 18px rgba(168, 85, 247, 0.55);
     }}
     .stTabs [aria-selected="true"] * {{ color: #ffffff !important; }}
 
-    /* Unified Sleek Buttons */
     .stButton > button,
     [data-testid="stFileUploaderDropzone"] button,
     [data-testid="stBaseButton-secondary"] {{
         background: linear-gradient(135deg, #6b21a8, #9333ea, #4f46e5) !important;
-        color: #ffffff !important;
-        border: 1px solid rgba(216, 180, 254, 0.5) !important;
-        border-radius: 10px !important;
-        font-weight: 700 !important;
-        padding: 9px 22px !important;
-        box-shadow: 0 4px 16px rgba(147, 51, 234, 0.4) !important;
+        color: #ffffff !important; border: 1px solid rgba(216, 180, 254, 0.5) !important;
+        border-radius: 10px !important; font-weight: 700 !important;
+        padding: 9px 22px !important; box-shadow: 0 4px 16px rgba(147, 51, 234, 0.4) !important;
         transition: all 0.2s ease;
     }}
     .stButton > button:hover,
     [data-testid="stFileUploaderDropzone"] button:hover {{
         background: linear-gradient(135deg, #9333ea, #c084fc, #6366f1) !important;
         box-shadow: 0 6px 24px rgba(192, 132, 252, 0.7) !important;
-        transform: translateY(-1px);
     }}
     .stButton > button *,
     [data-testid="stFileUploaderDropzone"] button *,
     [data-testid="stBaseButton-secondary"] * {{ color: #ffffff !important; }}
 
-    /* Inputs, Dropzone & Glass Cards */
     h2, h3, h4 {{ color: #d8b4fe !important; }}
     p, label, span, .stMarkdown, .stCaption {{ color: #f3e8ff !important; }}
-    .stTextInput input {{
-        background: rgba(18, 10, 32, 0.8) !important;
-        color: #ffffff !important;
-        border: 1px solid rgba(168, 85, 247, 0.55) !important;
-        border-radius: 10px !important;
+    .stTextInput input, div[data-baseweb="select"] > div {{
+        background: rgba(18, 10, 32, 0.85) !important; color: #ffffff !important;
+        border: 1px solid rgba(168, 85, 247, 0.55) !important; border-radius: 10px !important;
     }}
     [data-testid="stFileUploaderDropzone"] {{
         background: rgba(18, 10, 32, 0.72) !important;
-        border: 1.5px dashed rgba(192, 132, 252, 0.65) !important;
-        border-radius: 12px !important;
-        backdrop-filter: blur(8px);
+        border: 1.5px dashed rgba(192, 132, 252, 0.65) !important; border-radius: 12px !important;
     }}
     div[data-testid="stAlert"],
     [data-testid="stSidebar"] [data-testid="stAlert"] {{
         background: rgba(24, 12, 46, 0.78) !important;
-        border: 1px solid rgba(168, 85, 247, 0.45) !important;
-        border-radius: 12px !important;
-        backdrop-filter: blur(8px);
+        border: 1px solid rgba(168, 85, 247, 0.45) !important; border-radius: 12px !important;
     }}
     .studio-card {{
-        background: rgba(20, 10, 38, 0.72);
-        border: 1px solid rgba(168, 85, 247, 0.45);
-        border-radius: 12px;
-        padding: 12px 16px;
-        margin-bottom: 12px;
-        backdrop-filter: blur(10px);
+        background: rgba(20, 10, 38, 0.72); border: 1px solid rgba(168, 85, 247, 0.45);
+        border-radius: 12px; padding: 12px 16px; margin-bottom: 12px;
     }}
 </style>
 """, unsafe_allow_html=True)
@@ -211,7 +167,7 @@ def save_lip_frames(word, lip_crops, tag):
     return out_dir
 
 # ==========================================================
-# 4. COMPUTER VISION ENGINE (VIDEO & IMAGE)
+# 4. COMPUTER VISION ENGINE (UPLOAD VIDEO & IMAGES)
 # ==========================================================
 def detect_face_lip_expression(frame):
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -271,7 +227,7 @@ def extract_from_video(video_path):
     if len(frame_diffs) < 2:
         return None, total_frames, lip_crops, motion_scores, sample_annotated, "Unknown"
     avg_motion = float(np.mean(motion_scores))
-    dom_expr = "😊 Smiling / Happy" if "Smiling / Happy" in expressions else ("🗣️ Actively Speaking" if avg_motion > 4.0 else "😐 Neutral / Quiet")
+    dom_expr = "😊 Good / Happy" if "Smiling / Happy" in expressions else ("🗣️ Actively Speaking" if avg_motion > 4.0 else "😐 Neutral / Calm")
     return build_motion_vector(frame_diffs), total_frames, lip_crops, motion_scores, sample_annotated, dom_expr
 
 def extract_from_images(image_bytes_list):
@@ -295,11 +251,13 @@ def extract_from_images(image_bytes_list):
         return None, lip_crops, motion_scores
     return build_motion_vector(frame_diffs), lip_crops, motion_scores
 
-def predict_word(vec, dataset):
+def predict_word(vec, dataset, lang_filter=None):
+    pool = [d for d in dataset if (not lang_filter or d.get("language", "English") == lang_filter)] or dataset
     query = np.array(vec, dtype=np.float32)
     scores = {}
-    for item in dataset:
-        scores.setdefault(item["word"], []).append(float(np.dot(query, np.array(item["features"], dtype=np.float32))))
+    for item in pool:
+        label = f"[{item.get('language', 'English')}] {item['word']}"
+        scores.setdefault(label, []).append(float(np.dot(query, np.array(item["features"], dtype=np.float32))))
     best = max(scores, key=lambda w: np.mean(scores[w]))
     return best, max(0.0, min(100.0, float(np.mean(scores[best])) * 100.0))
 
@@ -309,7 +267,7 @@ def render_telemetry_dashboard(annotated, crops, motions, expression, status_msg
         st.markdown('<div class="studio-card"><h4>🎭 Face & Expression Scan</h4></div>', unsafe_allow_html=True)
         if annotated is not None:
             st.image(annotated, use_container_width=True)
-        st.info(f"**Detected Expression:** {expression}")
+        st.info(f"**Detected Mood / Expression:** {expression}")
         if status_msg:
             st.success(status_msg)
     with right:
@@ -339,8 +297,8 @@ st.markdown("""
     <div class="ms-title">MuteSense</div>
     <p class="ms-author">Made by <strong>Muhammad Mehrose Amin</strong></p>
     <span class="ms-badge">URDU &amp; ENGLISH</span>
-    <span class="ms-badge">LIVE LIP SCAN</span>
-    <span class="ms-badge">EXPRESSION AI</span>
+    <span class="ms-badge">AI LIP TRACKER</span>
+    <span class="ms-badge">MOOD &amp; EXPRESSION</span>
 </div>
 """, unsafe_allow_html=True)
 
@@ -362,7 +320,8 @@ with st.sidebar:
     else:
         counts = {}
         for item in dataset:
-            counts[item["word"]] = counts.get(item["word"], 0) + 1
+            key = f"[{item.get('language', 'English')}] {item['word']}"
+            counts[key] = counts.get(key, 0) + 1
         for w, c in counts.items():
             st.write(f"▸ **{w}** ({c} sample{'s' if c > 1 else ''})")
         if st.button("Clear All Learned Data"):
@@ -371,18 +330,23 @@ with st.sidebar:
             st.rerun()
 
 # ==========================================================
-# 6. TABS: UPLOAD & REAL-TIME LIVE SCANNER
+# 6. TABS: UPLOAD & AI LIVE LIP TRACKER
 # ==========================================================
-tab_upload, tab_live = st.tabs(["📁 UPLOAD (TRAIN & TEST)", "📡 LIVE LIP SCANNER"])
+tab_upload, tab_live = st.tabs(["📁 UPLOAD (TRAIN & TEST)", "📡 LIVE AI LIP TRACKER"])
 
 with tab_upload:
-    mode = st.radio(
-        "Select Phase:",
-        ["Train from Video", "Train from Urdu/English Image Collection", "Test / Predict Video"],
-        horizontal=True
-    )
+    col_lang, col_mode = st.columns([1, 2.5])
+    with col_lang:
+        up_lang = st.selectbox("🌐 Select Language:", ["English", "Urdu", "Other"], key="up_lang")
+    with col_mode:
+        mode = st.radio(
+            "Select Phase:",
+            ["Train from Video", "Train from Urdu/English Image Collection", "Test / Predict Video"],
+            horizontal=True
+        )
+
     if mode == "Train from Video":
-        word = st.text_input("Word Label (e.g., Salam, Pani, Hello)")
+        word = st.text_input(f"{up_lang} Word Label (e.g., Salam, Pani, Hello)")
         vid = st.file_uploader("Upload a short silent video", type=["mp4", "mov", "avi"], key="tr_vid")
         if vid and word.strip() and st.button("Scan, Track & Save Word"):
             tfile = tempfile.NamedTemporaryFile(delete=False, suffix=".mp4")
@@ -393,12 +357,12 @@ with tab_upload:
                 st.error("Not enough clear lip frames detected. Try a brighter, front-facing video.")
             else:
                 n = sum(1 for d in dataset if d["word"] == word.strip()) + 1
-                saved_dir = save_lip_frames(word, crops, f"vid_{n}")
-                dataset.append({"word": word.strip(), "features": vec, "expression": expr})
+                saved_dir = save_lip_frames(word, crops, f"{up_lang}_vid_{n}")
+                dataset.append({"word": word.strip(), "language": up_lang, "features": vec, "expression": expr})
                 save_dataset(dataset)
-                render_telemetry_dashboard(ann, crops, motions, expr, f"✅ Trained & saved **{word.strip()}** to `{saved_dir}`")
+                render_telemetry_dashboard(ann, crops, motions, expr, f"✅ Trained **[{up_lang}] {word.strip()}**! Saved to `{saved_dir}`")
     elif mode == "Train from Urdu/English Image Collection":
-        word = st.text_input("Urdu / English Word Label (e.g., Shukriya, Madad, Water)")
+        word = st.text_input(f"{up_lang} Word Label (e.g., Shukriya, Madad, Water)")
         imgs = st.file_uploader("Upload 2+ lip-motion images FOR THIS ONE WORD in speaking order", type=["jpg", "jpeg", "png"], accept_multiple_files=True, key="tr_imgs")
         if imgs and len(imgs) >= 2 and word.strip() and st.button("Learn from Image Collection"):
             vec, crops, motions = extract_from_images([f.read() for f in imgs])
@@ -406,10 +370,10 @@ with tab_upload:
                 st.error("Please upload at least 2 clear lip images.")
             else:
                 n = sum(1 for d in dataset if d["word"] == word.strip()) + 1
-                saved_dir = save_lip_frames(word, crops, f"imgs_{n}")
-                dataset.append({"word": word.strip(), "features": vec, "expression": "Image Collection"})
+                saved_dir = save_lip_frames(word, crops, f"{up_lang}_imgs_{n}")
+                dataset.append({"word": word.strip(), "language": up_lang, "features": vec, "expression": "Image Collection"})
                 save_dataset(dataset)
-                render_telemetry_dashboard(None, crops, motions, "Image Collection", f"✅ Learned **{word.strip()}** from {len(imgs)} images!")
+                render_telemetry_dashboard(None, crops, motions, "Image Collection", f"✅ Learned **[{up_lang}] {word.strip()}** from {len(imgs)} images!")
     else:
         vid = st.file_uploader("Upload a silent video to Scan & Predict", type=["mp4", "mov", "avi"], key="test_vid")
         if vid and st.button("Scan, Track & Answer"):
@@ -422,85 +386,209 @@ with tab_upload:
             elif not dataset:
                 st.warning("No words learned yet! Switch to a Train phase first.")
             else:
-                pred, conf = predict_word(vec, dataset)
+                pred, conf = predict_word(vec, dataset, lang_filter=up_lang)
                 render_telemetry_dashboard(ann, crops, motions, expr, f"🗣️ **Predicted Word:** `{pred}` ({conf:.1f}% match)")
 
 with tab_live:
-    st.markdown('<div class="studio-card"><h4>📡 Real-Time Live Lip Tracking & Scanner</h4><p>Click <b>Start Live Scan</b> below to continuously track and scan your lip movement in real time — no photo button needed!</p></div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="studio-card"><h4>📡 AI Live Lip Tracker, Mood Scanner & Train/Test</h4>'
+        '<p>Locks directly onto your lips using MediaPipe AI, tracks your mood in real time, plots your live motion graph, and lets you Train & Test in <b>English, Urdu, or Other</b>!</p></div>',
+        unsafe_allow_html=True
+    )
     components.html("""
-    <div style="text-align:center; font-family:sans-serif; color:#f3e8ff; background:rgba(15,8,28,0.85); border:1px solid #a855f766; border-radius:14px; padding:16px;">
-        <div style="margin-bottom:12px;">
-            <button id="startBtn" style="background:linear-gradient(135deg,#7e22ce,#a855f7,#3b82f6); color:#fff; border:none; padding:10px 24px; border-radius:10px; font-weight:700; cursor:pointer; margin-right:8px;">▶ Start Live Scan</button>
-            <button id="stopBtn" style="background:rgba(40,20,70,0.9); color:#e9d5ff; border:1px solid #a855f788; padding:10px 24px; border-radius:10px; font-weight:700; cursor:pointer;">⏹ Stop</button>
+    <div style="font-family:sans-serif; color:#f3e8ff; background:rgba(15,8,28,0.88); border:1px solid #a855f766; border-radius:14px; padding:16px; text-align:center;">
+        <div style="margin-bottom:10px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; align-items:center;">
+            <button id="startBtn" style="background:linear-gradient(135deg,#7e22ce,#a855f7,#3b82f6); color:#fff; border:none; padding:9px 20px; border-radius:9px; font-weight:700; cursor:pointer;">▶ Start AI Tracker</button>
+            <button id="stopBtn" style="background:rgba(40,20,70,0.9); color:#e9d5ff; border:1px solid #a855f788; padding:9px 18px; border-radius:9px; font-weight:700; cursor:pointer;">⏹ Stop</button>
+            <select id="langSelect" style="background:#140d21; color:#e9d5ff; border:1px solid #a855f788; padding:8px 10px; border-radius:8px; font-weight:600;">
+                <option value="English">🌐 English</option>
+                <option value="Urdu">🌐 Urdu</option>
+                <option value="Other">🌐 Other</option>
+            </select>
+            <input id="wordInput" type="text" placeholder="Word (e.g. Salam, Hello)" style="background:#140d21; color:#fff; border:1px solid #a855f788; padding:8px 12px; border-radius:8px; width:165px;" />
+            <button id="trainBtn" style="background:#6d28d9; color:#fff; border:1px solid #c084fc; padding:9px 16px; border-radius:9px; font-weight:700; cursor:pointer;">🎓 Train Live</button>
+            <button id="testBtn" style="background:#2563eb; color:#fff; border:1px solid #93c5fd; padding:9px 16px; border-radius:9px; font-weight:700; cursor:pointer;">🔍 Test Live</button>
         </div>
+
         <video id="vid" autoplay playsinline style="display:none;"></video>
         <canvas id="canvas" width="640" height="400" style="width:100%; max-width:640px; border-radius:12px; border:2px solid #a855f7; box-shadow:0 0 24px rgba(168,85,247,0.35); background:#050208;"></canvas>
-        <div style="display:flex; justify-content:center; gap:24px; margin-top:12px; font-size:16px;">
-            <div>Motion Score: <strong id="score" style="color:#c084fc;">0.0</strong></div>
-            <div>Status: <strong id="status" style="color:#60a5fa;">Idle</strong></div>
+
+        <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:20px; margin:12px 0; font-size:15px;">
+            <div>Mood: <strong id="moodEl" style="color:#c084fc;">Waiting...</strong></div>
+            <div>Lip Open: <strong id="openEl" style="color:#60a5fa;">0.00</strong></div>
+            <div>Prediction: <strong id="predEl" style="color:#34d399;">—</strong></div>
         </div>
+
+        <div style="max-width:640px; margin:0 auto;">
+            <div style="font-size:12px; color:#d8b4fe; text-align:left; margin-bottom:4px;">LIVE LIP MOTION WAVEFORM</div>
+            <canvas id="graph" width="640" height="90" style="width:100%; border-radius:8px; background:#090512; border:1px solid #a855f755;"></canvas>
+        </div>
+        <div id="trainedList" style="margin-top:8px; font-size:12px; color:#d8b4fe;"></div>
     </div>
-    <script>
+
+    <script type="module">
+        import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
         const vid = document.getElementById('vid');
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
-        const scoreEl = document.getElementById('score');
-        const statusEl = document.getElementById('status');
-        let stream = null, running = false, prevFrame = null, scanY = 0;
+        const gCanvas = document.getElementById('graph');
+        const gCtx = gCanvas.getContext('2d');
+        const moodEl = document.getElementById('moodEl');
+        const openEl = document.getElementById('openEl');
+        const predEl = document.getElementById('predEl');
+        const wordInput = document.getElementById('wordInput');
+        const langSelect = document.getElementById('langSelect');
+        const trainedList = document.getElementById('trainedList');
+
+        let landmarker = null, stream = null, running = false;
+        let history = new Array(80).fill(0);
+        let captureMode = null, captureFrames = [], captureTarget = 45;
+        let liveDB = JSON.parse(localStorage.getItem('mutesense_live_db') || '[]');
+
+        function updateDBList() {
+            const counts = {};
+            liveDB.forEach(d => counts[d.word] = (counts[d.word] || 0) + 1);
+            const txt = Object.entries(counts).map(([w, c]) => `${w} (${c})`).join(' • ');
+            trainedList.textContent = txt ? `Live Learned Words: ${txt}` : 'No live words trained yet.';
+        }
+        updateDBList();
+
+        async function initModel() {
+            if (landmarker) return;
+            moodEl.textContent = "Loading AI...";
+            const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+            landmarker = await FaceLandmarker.createFromOptions(vision, {
+                baseOptions: {
+                    modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+                },
+                outputFaceBlendshapes: true,
+                runningMode: "VIDEO",
+                numFaces: 1
+            });
+        }
+
+        function detectMood(blendshapes) {
+            if (!blendshapes || !blendshapes.length) return "Neutral / Calm";
+            const map = {};
+            blendshapes[0].categories.forEach(c => map[c.categoryName] = c.score);
+            const smile = ((map.mouthSmileLeft || 0) + (map.mouthSmileRight || 0)) / 2;
+            const browDown = ((map.browDownLeft || 0) + (map.browDownRight || 0)) / 2;
+            const blink = ((map.eyeBlinkLeft || 0) + (map.eyeBlinkRight || 0)) / 2;
+            const browUp = map.browInnerUp || 0;
+            if (smile > 0.35) return "😊 Good / Happy";
+            if (browDown > 0.30) return "😠 Angry / Intense";
+            if (blink > 0.45) return "😴 Tired / Sleepy";
+            if (browUp > 0.40) return "😳 Shy / Surprised";
+            return "😐 Neutral / Calm";
+        }
+
+        function resample(arr, n = 16) {
+            const out = [];
+            for (let i = 0; i < n; i++) {
+                const idx = Math.floor(i * (arr.length - 1) / (n - 1));
+                out.push(arr[idx] || 0);
+            }
+            const mag = Math.sqrt(out.reduce((s, v) => s + v * v, 0)) + 1e-6;
+            return out.map(v => v / mag);
+        }
+
+        function cosine(a, b) {
+            return a.reduce((s, v, i) => s + v * (b[i] || 0), 0);
+        }
+
+        function drawGraph() {
+            gCtx.clearRect(0, 0, gCanvas.width, gCanvas.height);
+            gCtx.strokeStyle = "#c084fc";
+            gCtx.lineWidth = 2;
+            gCtx.beginPath();
+            history.forEach((v, i) => {
+                const x = (i / (history.length - 1)) * gCanvas.width;
+                const y = gCanvas.height - Math.min(1, v * 8) * (gCanvas.height - 10) - 5;
+                if (i === 0) gCtx.moveTo(x, y); else gCtx.lineTo(x, y);
+            });
+            gCtx.stroke();
+        }
+
+        const lipOuter = [61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185,61];
+
+        function loop() {
+            if (!running) return;
+            ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+            if (landmarker && vid.readyState >= 2) {
+                const res = landmarker.detectForVideo(vid, performance.now());
+                if (res.faceLandmarks && res.faceLandmarks.length > 0) {
+                    const lm = res.faceLandmarks[0];
+                    ctx.strokeStyle = "#c084fc";
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    lipOuter.forEach((idx, i) => {
+                        const px = lm[idx].x * canvas.width;
+                        const py = lm[idx].y * canvas.height;
+                        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                    });
+                    ctx.stroke();
+
+                    const openVal = Math.abs(lm[14].y - lm[13].y);
+                    openEl.textContent = openVal.toFixed(3);
+                    history.push(openVal);
+                    history.shift();
+                    drawGraph();
+                    moodEl.textContent = detectMood(res.faceBlendshapes);
+
+                    if (captureMode) {
+                        captureFrames.push(openVal);
+                        predEl.textContent = `${captureMode === 'train' ? 'Recording' : 'Scanning'} (${captureFrames.length}/${captureTarget})...`;
+                        if (captureFrames.length >= captureTarget) {
+                            const vec = resample(captureFrames, 16);
+                            const lang = langSelect.value;
+                            if (captureMode === 'train') {
+                                const w = `[${lang}] ${(wordInput.value || 'word').trim()}`;
+                                liveDB.push({ word: w, vec });
+                                localStorage.setItem('mutesense_live_db', JSON.stringify(liveDB));
+                                updateDBList();
+                                predEl.textContent = `✅ Learned "${w}"`;
+                            } else {
+                                if (!liveDB.length) {
+                                    predEl.textContent = "Train a word first!";
+                                } else {
+                                    let bestW = "", bestS = -1;
+                                    liveDB.forEach(item => {
+                                        const s = cosine(vec, item.vec);
+                                        if (s > bestS) { bestS = s; bestW = item.word; }
+                                    });
+                                    predEl.textContent = `${bestW} (${(bestS * 100).toFixed(0)}%)`;
+                                }
+                            }
+                            captureMode = null;
+                            captureFrames = [];
+                        }
+                    }
+                }
+            }
+            requestAnimationFrame(loop);
+        }
 
         document.getElementById('startBtn').onclick = async () => {
-            try {
-                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
-                vid.srcObject = stream;
-                running = true;
-                requestAnimationFrame(loop);
-            } catch (e) {
-                statusEl.textContent = "Camera permission blocked";
-            }
+            await initModel();
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+            vid.srcObject = stream;
+            running = true;
+            requestAnimationFrame(loop);
         };
         document.getElementById('stopBtn').onclick = () => {
             running = false;
             if (stream) stream.getTracks().forEach(t => t.stop());
-            statusEl.textContent = "Stopped";
+            moodEl.textContent = "Stopped";
         };
-        function loop() {
-            if (!running) return;
-            ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-            // Lip region box in center-lower frame
-            const bx = canvas.width * 0.34, by = canvas.height * 0.50;
-            const bw = canvas.width * 0.32, bh = canvas.height * 0.24;
-
-            const imgData = ctx.getImageData(bx, by, bw, bh).data;
-            if (prevFrame) {
-                let diff = 0;
-                for (let i = 0; i < imgData.length; i += 16) {
-                    diff += Math.abs(imgData[i] - prevFrame[i]);
-                }
-                const score = (diff / (imgData.length / 16)).toFixed(1);
-                scoreEl.textContent = score;
-                statusEl.textContent = score > 8 ? "🗣️ Scanning Active Lip Movement" : "😐 Quiet / Waiting";
-                statusEl.style.color = score > 8 ? "#c084fc" : "#60a5fa";
-            }
-            prevFrame = new Uint8ClampedArray(imgData);
-
-            // Glowing purple lip-tracking box
-            ctx.strokeStyle = "#c084fc";
-            ctx.lineWidth = 3;
-            ctx.strokeRect(bx, by, bw, bh);
-
-            // Animated horizontal scan laser
-            scanY = (scanY + 3) % bh;
-            ctx.strokeStyle = "rgba(96, 165, 250, 0.9)";
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(bx, by + scanY);
-            ctx.lineTo(bx + bw, by + scanY);
-            ctx.stroke();
-
-            ctx.fillStyle = "#e9d5ff";
-            ctx.font = "bold 13px sans-serif";
-            ctx.fillText("LIP SCAN ZONE", bx, by - 8);
-            requestAnimationFrame(loop);
-        }
+        document.getElementById('trainBtn').onclick = () => {
+            if (!running) { predEl.textContent = "Click Start first!"; return; }
+            if (!wordInput.value.trim()) { predEl.textContent = "Type a word first!"; return; }
+            captureMode = 'train'; captureFrames = [];
+        };
+        document.getElementById('testBtn').onclick = () => {
+            if (!running) { predEl.textContent = "Click Start first!"; return; }
+            captureMode = 'test'; captureFrames = [];
+        };
     </script>
-    """, height=520)
+    """, height=630)
