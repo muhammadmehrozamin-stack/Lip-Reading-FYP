@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import tempfile
 import cv2
 import numpy as np
@@ -6,120 +7,153 @@ import os
 import json
 
 # ==========================================================
-# 1. PAGE CONFIG & PROFESSIONAL DARK NEON THEME
+# 1. PAGE CONFIG & WELCOME VOICE
 # ==========================================================
 st.set_page_config(
-    page_title="Urdu & English Lip-Reading Studio",
-    page_icon="🗣️",
+    page_title="MuteSense | Lip-Reading AI",
+    page_icon="💜",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
+# Subtle browser AI voice greeting ("Welcome to MuteSense")
+if "greeted" not in st.session_state:
+    st.session_state.greeted = True
+    components.html(
+        """
+        <script>
+            try {
+                const msg = new SpeechSynthesisUtterance("Welcome to MuteSense");
+                msg.rate = 0.95;
+                msg.pitch = 1.0;
+                window.speechSynthesis.speak(msg);
+            } catch (e) {}
+        </script>
+        """,
+        height=0,
+    )
+
+# ==========================================================
+# 2. PURPLE & BLACK THEME + ENTRANCE ANIMATION
+# ==========================================================
 st.markdown("""
 <style>
-    /* Base App & Header */
+    @keyframes fadeSlideIn {
+        0% { opacity: 0; transform: translateY(-12px); }
+        100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes purpleGlow {
+        0%, 100% { text-shadow: 0 0 12px rgba(168, 85, 247, 0.55); }
+        50% { text-shadow: 0 0 26px rgba(192, 132, 252, 0.95); }
+    }
     .stApp, header[data-testid="stHeader"], .main, .block-container {
-        background-color: #070b08 !important;
-        color: #e8f5e9 !important;
+        background-color: #09060e !important;
+        color: #f3e8ff !important;
     }
-    /* Sidebar */
     section[data-testid="stSidebar"] {
-        background-color: #0b110d !important;
-        border-right: 1px solid #00e67644;
+        background-color: #100b1a !important;
+        border-right: 1px solid #a855f744;
     }
-    section[data-testid="stSidebar"] * { color: #e8f5e9 !important; }
-    /* Typography */
-    h1 { color: #00e676 !important; font-weight: 800 !important; letter-spacing: -0.5px; }
-    h2, h3, h4 { color: #00e676 !important; font-weight: 600 !important; }
-    p, label, span, .stMarkdown, .stCaption { color: #d8f3dc !important; }
-    /* Tabs */
+    section[data-testid="stSidebar"] * { color: #f3e8ff !important; }
+    .ms-hero {
+        text-align: center;
+        padding: 10px 0 6px 0;
+        animation: fadeSlideIn 0.8s ease-out;
+    }
+    .ms-title {
+        font-size: 3rem !important;
+        font-weight: 900 !important;
+        color: #c084fc !important;
+        letter-spacing: 1px;
+        margin-bottom: 2px;
+        animation: purpleGlow 3s ease-in-out infinite;
+    }
+    .ms-author {
+        font-size: 1rem;
+        color: #d8b4fe;
+        letter-spacing: 0.6px;
+        margin-top: 0;
+        margin-bottom: 10px;
+    }
+    .ms-badge {
+        display: inline-block;
+        background-color: #1e1033;
+        color: #d8b4fe;
+        border: 1px solid #a855f777;
+        border-radius: 999px;
+        padding: 3px 14px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        margin: 0 4px;
+    }
+    h2, h3, h4 { color: #c084fc !important; font-weight: 600 !important; }
+    p, label, span, .stMarkdown, .stCaption { color: #e9d5ff !important; }
     .stTabs [data-baseweb="tab-list"] {
-        gap: 8px; border-bottom: 1px solid #00e67633; padding-bottom: 6px;
+        gap: 8px; border-bottom: 1px solid #a855f733; padding-bottom: 6px;
     }
     .stTabs [data-baseweb="tab"] {
-        background-color: #0f1712 !important; color: #b7e4c7 !important;
-        border: 1px solid #00e67644 !important; border-radius: 8px !important;
+        background-color: #140d21 !important; color: #d8b4fe !important;
+        border: 1px solid #a855f755 !important; border-radius: 8px !important;
         padding: 8px 20px !important; font-weight: 600;
     }
     .stTabs [aria-selected="true"] {
-        background-color: #00e676 !important; color: #05110a !important;
-        border-color: #00e676 !important; box-shadow: 0 0 14px rgba(0, 230, 118, 0.35);
+        background: linear-gradient(90deg, #9333ea, #a855f7) !important;
+        color: #ffffff !important; border-color: #c084fc !important;
+        box-shadow: 0 0 16px rgba(168, 85, 247, 0.5);
     }
-    .stTabs [aria-selected="true"] * { color: #05110a !important; }
-    /* Radio Buttons */
-    div[role="radiogroup"] label, div[role="radiogroup"] span {
-        color: #e8f5e9 !important; font-weight: 500;
-    }
-    /* Inputs */
+    .stTabs [aria-selected="true"] * { color: #ffffff !important; }
+    div[role="radiogroup"] label, div[role="radiogroup"] span { color: #f3e8ff !important; }
     .stTextInput input {
-        background-color: #0f1712 !important; color: #00e676 !important;
-        border: 1px solid #00e67666 !important; border-radius: 8px !important;
+        background-color: #140d21 !important; color: #e9d5ff !important;
+        border: 1px solid #a855f777 !important; border-radius: 8px !important;
     }
-    /* File Uploader Dropzone */
     [data-testid="stFileUploaderDropzone"] {
-        background-color: #0f1712 !important;
-        border: 1.5px dashed #00e67688 !important;
+        background-color: #140d21 !important;
+        border: 1.5px dashed #a855f788 !important;
         border-radius: 10px !important;
     }
-    [data-testid="stFileUploaderDropzone"] * { color: #d8f3dc !important; }
-    /* All Buttons (Primary, Secondary, Dropzone Upload) */
+    [data-testid="stFileUploaderDropzone"] * { color: #e9d5ff !important; }
     .stButton > button,
     [data-testid="stFileUploaderDropzone"] button,
     [data-testid="stBaseButton-secondary"] {
-        background-color: #00e676 !important;
-        color: #05110a !important;
+        background: linear-gradient(90deg, #9333ea, #a855f7) !important;
+        color: #ffffff !important;
         border: none !important;
         border-radius: 8px !important;
         font-weight: 700 !important;
         padding: 8px 20px !important;
-        box-shadow: 0 0 12px rgba(0, 230, 118, 0.35) !important;
+        box-shadow: 0 0 14px rgba(168, 85, 247, 0.4) !important;
         transition: all 0.2s ease;
     }
     .stButton > button:hover,
     [data-testid="stFileUploaderDropzone"] button:hover {
-        background-color: #00ff84 !important;
-        box-shadow: 0 0 18px rgba(0, 230, 118, 0.65) !important;
+        background: linear-gradient(90deg, #a855f7, #c084fc) !important;
+        box-shadow: 0 0 22px rgba(192, 132, 252, 0.75) !important;
     }
     .stButton > button *,
     [data-testid="stFileUploaderDropzone"] button *,
-    [data-testid="stBaseButton-secondary"] * {
-        color: #05110a !important;
-    }
-    /* Alerts & Cards */
+    [data-testid="stBaseButton-secondary"] * { color: #ffffff !important; }
     div[data-testid="stAlert"],
     [data-testid="stSidebar"] [data-testid="stAlert"],
     [data-testid="stSidebar"] div[role="alert"] {
-        background-color: #102016 !important;
-        border: 1px solid #00e67655 !important;
+        background-color: #1a102b !important;
+        border: 1px solid #a855f766 !important;
         border-radius: 10px !important;
     }
     div[data-testid="stAlert"] *,
-    [data-testid="stSidebar"] div[role="alert"] * {
-        color: #e8f5e9 !important;
-    }
+    [data-testid="stSidebar"] div[role="alert"] * { color: #f3e8ff !important; }
     .studio-card {
-        background-color: #0f1712;
-        border: 1px solid #00e67655;
+        background-color: #140d21;
+        border: 1px solid #a855f755;
         border-radius: 10px;
         padding: 12px 16px;
         margin-bottom: 12px;
-    }
-    .studio-badge {
-        display: inline-block;
-        background-color: #0f2918;
-        color: #00e676;
-        border: 1px solid #00e67666;
-        border-radius: 999px;
-        padding: 2px 12px;
-        font-size: 0.78rem;
-        font-weight: 600;
-        margin-right: 6px;
     }
 </style>
 """, unsafe_allow_html=True)
 
 # ==========================================================
-# 2. CONSTANTS & SAFE MODEL INITIALIZATION
+# 3. CONSTANTS & SAFE MODEL INITIALIZATION
 # ==========================================================
 DATA_FILE = "lip_training_data.json"
 FRAMES_DIR = "learned_words"
@@ -130,7 +164,7 @@ FACE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_fronta
 SMILE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_smile.xml") if HAS_CASCADE else None
 
 # ==========================================================
-# 3. DATA PERSISTENCE HELPERS
+# 4. DATA PERSISTENCE HELPERS
 # ==========================================================
 def load_dataset():
     if os.path.exists(DATA_FILE):
@@ -151,20 +185,19 @@ def save_lip_frames(word, lip_crops, tag):
     return out_dir
 
 # ==========================================================
-# 4. COMPUTER VISION & FEATURE EXTRACTION ENGINE
+# 5. COMPUTER VISION & LIP SCANNING ENGINE
 # ==========================================================
 def detect_face_lip_expression(frame):
-    """Detects largest face, crops centered lip region, and estimates facial expression."""
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     annotated = rgb.copy()
 
-    # Safe fallback if OpenCV CascadeClassifier is unavailable on cloud Python build
+    # Safe fallback if OpenCV CascadeClassifier is unavailable on cloud build
     if not HAS_CASCADE or FACE_CASCADE is None:
         h, w, _ = frame.shape
         lx1, lx2 = int(w * 0.25), int(w * 0.75)
         ly1, ly2 = int(h * 0.45), int(h * 0.85)
-        cv2.rectangle(annotated, (lx1, ly1), (lx2, ly2), (0, 230, 118), 2)
+        cv2.rectangle(annotated, (lx1, ly1), (lx2, ly2), (168, 85, 247), 2)
         return rgb[ly1:ly2, lx1:lx2], gray[ly1:ly2, lx1:lx2], annotated, "Active Speaking"
 
     faces = FACE_CASCADE.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(80, 80))
@@ -172,11 +205,11 @@ def detect_face_lip_expression(frame):
         return None, None, annotated, "No face detected"
 
     x, y, w, h = max(faces, key=lambda b: b[2] * b[3])
-    cv2.rectangle(annotated, (x, y), (x + w, y + h), (0, 230, 118), 2)
+    cv2.rectangle(annotated, (x, y), (x + w, y + h), (168, 85, 247), 2)
 
     lx1, lx2 = x + int(w * 0.25), x + int(w * 0.75)
     ly1, ly2 = y + int(h * 0.55), y + int(h * 0.85)
-    cv2.rectangle(annotated, (lx1, ly1), (lx2, ly2), (0, 230, 118), 2)
+    cv2.rectangle(annotated, (lx1, ly1), (lx2, ly2), (192, 132, 252), 2)
 
     smiles = SMILE_CASCADE.detectMultiScale(gray[y:y + h, x:x + w], scaleFactor=1.7, minNeighbors=20)
     expression = "Smiling / Happy" if len(smiles) > 0 else "Neutral / Focused"
@@ -236,7 +269,6 @@ def extract_from_video(video_path):
 def extract_from_images(image_bytes_list):
     lip_crops, frame_diffs, motion_scores = [], [], []
     prev_lip = None
-
     for raw in image_bytes_list:
         frame = cv2.imdecode(np.asarray(bytearray(raw), dtype=np.uint8), 1)
         if frame is None:
@@ -245,7 +277,6 @@ def extract_from_images(image_bytes_list):
         if lip_rgb is None:
             lip_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             lip_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-
         lip_crops.append(lip_rgb)
         lip_small = cv2.resize(lip_gray, (16, 8)).astype(np.float32) / 255.0
         if prev_lip is not None:
@@ -253,7 +284,6 @@ def extract_from_images(image_bytes_list):
             frame_diffs.append(diff)
             motion_scores.append(float(np.mean(diff) * 100.0))
         prev_lip = lip_small
-
     if not frame_diffs:
         return None, lip_crops, motion_scores
     return build_motion_vector(frame_diffs), lip_crops, motion_scores
@@ -269,12 +299,12 @@ def predict_word(vec, dataset):
     return best_word, confidence
 
 # ==========================================================
-# 5. UI DASHBOARD COMPONENT
+# 6. UI TELEMETRY DASHBOARD
 # ==========================================================
 def render_telemetry_dashboard(annotated, crops, motions, expression, status_msg=None):
     left, right = st.columns([1.15, 1])
     with left:
-        st.markdown('<div class="studio-card"><h4>🎭 Face & Expression Track</h4></div>', unsafe_allow_html=True)
+        st.markdown('<div class="studio-card"><h4>🎭 Face & Expression Scan</h4></div>', unsafe_allow_html=True)
         if annotated is not None:
             st.image(annotated, use_container_width=True)
         st.info(f"**Detected Expression:** {expression}")
@@ -294,20 +324,38 @@ def render_telemetry_dashboard(annotated, crops, motions, expression, status_msg
                 col.image(crops[fi], use_container_width=True)
 
 # ==========================================================
-# 6. HEADER & SIDEBAR
+# 7. ANIMATED HEADER, LOGO & SIDEBAR
 # ==========================================================
-st.title("⚡ Urdu & English Lip-Reading Studio")
-st.markdown(
-    '<span class="studio-badge">LIP MOTION TRACKING</span>'
-    '<span class="studio-badge">FACIAL EXPRESSION</span>'
-    '<span class="studio-badge">TRAIN & TEST</span>',
-    unsafe_allow_html=True
-)
-st.write("")
+logo_path = next((p for p in ["logo.jpg", "logo.png", "MuteSense.png"] if os.path.exists(p)), None)
+if logo_path:
+    col_l, col_c, col_r = st.columns([1.6, 1, 1.6])
+    with col_c:
+        st.image(logo_path, width=170)
+
+st.markdown("""
+<div class="ms-hero">
+    <div class="ms-title">MuteSense</div>
+    <p class="ms-author">Made by <strong>Muhammad Mehrose Amin</strong></p>
+    <span class="ms-badge">URDU &amp; ENGLISH</span>
+    <span class="ms-badge">LIP SCAN &amp; TRACK</span>
+    <span class="ms-badge">EXPRESSION AI</span>
+</div>
+""", unsafe_allow_html=True)
+
+# Backup voice button in case mobile browser blocks autoplay
+col_v1, col_v2, col_v3 = st.columns([1.8, 1, 1.8])
+with col_v2:
+    if st.button("🔊 Play Welcome Voice"):
+        components.html(
+            '<script>window.speechSynthesis.speak(new SpeechSynthesisUtterance("Welcome to MuteSense"));</script>',
+            height=0,
+        )
 
 dataset = load_dataset()
 with st.sidebar:
-    st.header("📚 Learned Words")
+    if logo_path:
+        st.image(logo_path, use_container_width=True)
+    st.header("💜 Learned Words")
     if not dataset:
         st.info("No words learned yet. Train your first word in the Upload tab!")
     else:
@@ -323,7 +371,7 @@ with st.sidebar:
             st.rerun()
 
 # ==========================================================
-# 7. MAIN WORKSPACE TABS
+# 8. MAIN WORKSPACE TABS (UPLOAD & LIVE)
 # ==========================================================
 tab_upload, tab_live = st.tabs(["📁 UPLOAD (TRAIN & TEST)", "📷 LIVE CAMERA (TRAIN & TEST)"])
 
@@ -337,10 +385,10 @@ with tab_upload:
     if mode == "Train from Video":
         word = st.text_input("Word Label (e.g., Salam, Pani, Hello)")
         vid = st.file_uploader("Upload a short silent video", type=["mp4", "mov", "avi"], key="tr_vid")
-        if vid and word.strip() and st.button("Train & Save Video"):
+        if vid and word.strip() and st.button("Scan, Track & Save Word"):
             tfile = tempfile.NamedTemporaryFile(delete=False, suffix=".mp4")
             tfile.write(vid.read())
-            with st.spinner("Dividing video frame by frame & detecting expression..."):
+            with st.spinner("Scanning lip movement frame by frame..."):
                 vec, total, crops, motions, ann, expr = extract_from_video(tfile.name)
             if vec is None:
                 st.error("Not enough clear lip frames detected. Try a brighter, front-facing video.")
@@ -349,7 +397,7 @@ with tab_upload:
                 saved_dir = save_lip_frames(word, crops, f"vid_{sample_num}")
                 dataset.append({"word": word.strip(), "features": vec, "expression": expr})
                 save_dataset(dataset)
-                render_telemetry_dashboard(ann, crops, motions, expr, f"✅ Learned **{word.strip()}**! Saved frames to `{saved_dir}`")
+                render_telemetry_dashboard(ann, crops, motions, expr, f"✅ Trained & saved **{word.strip()}** to `{saved_dir}`")
 
     elif mode == "Train from Urdu/English Image Collection":
         word = st.text_input("Urdu / English Word Label (e.g., Shukriya, Madad, Water)")
@@ -371,11 +419,11 @@ with tab_upload:
                 render_telemetry_dashboard(None, crops, motions, "Image Collection", f"✅ Learned **{word.strip()}** from {len(imgs)} images! Saved to `{saved_dir}`")
 
     else:
-        vid = st.file_uploader("Upload a silent video to Test / Predict", type=["mp4", "mov", "avi"], key="test_vid")
-        if vid and st.button("Test & Predict Word"):
+        vid = st.file_uploader("Upload a silent video to Scan & Predict", type=["mp4", "mov", "avi"], key="test_vid")
+        if vid and st.button("Scan, Track & Answer"):
             tfile = tempfile.NamedTemporaryFile(delete=False, suffix=".mp4")
             tfile.write(vid.read())
-            with st.spinner("Analyzing lip motion & expression..."):
+            with st.spinner("Scanning & tracking lips to predict..."):
                 vec, total, crops, motions, ann, expr = extract_from_video(tfile.name)
             if vec is None:
                 st.error("Could not detect clear lip motion.")
@@ -398,7 +446,7 @@ with tab_live:
         if lip_rgb is None:
             st.error("No face detected. Ensure camera permission is allowed and lighting is bright.")
         elif live_mode == "Test Expression & Lip Track":
-            render_telemetry_dashboard(ann, [lip_rgb], [], expr, "✅ Live lip & expression detected!")
+            render_telemetry_dashboard(ann, [lip_rgb], [], expr, "✅ Live lip & expression scanned!")
         else:
             live_word = st.text_input("Word label for this live lip capture")
             if live_word.strip() and st.button("Save Live Lip Image"):
