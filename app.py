@@ -17,8 +17,6 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Triggers "Welcome to MuteSense" on every page load/refresh
-# (If the browser blocks autoplay, it speaks automatically on your very first click/tap!)
 components.html(
     """<script>
         (function() {
@@ -30,12 +28,9 @@ components.html(
                     const synth = pWin.speechSynthesis || window.speechSynthesis;
                     if (!synth) return;
                     const msg = new SpeechSynthesisUtterance("Welcome to MuteSense");
-                    msg.rate = 0.95;
-                    msg.pitch = 1.0;
-                    msg.volume = 1.0;
+                    msg.rate = 0.95; msg.pitch = 1.0; msg.volume = 1.0;
                     msg.onstart = () => { pWin._msWelcomeDone = true; };
-                    synth.cancel();
-                    synth.speak(msg);
+                    synth.cancel(); synth.speak(msg);
                 } catch (e) {}
             }
             playGreeting();
@@ -68,17 +63,10 @@ if os.path.exists("bg.jpg"):
 # ==========================================================
 st.markdown(f"""
 <style>
-    @keyframes fadeSlideIn {{
-        0% {{ opacity: 0; transform: translateY(-12px); }}
-        100% {{ opacity: 1; transform: translateY(0); }}
-    }}
-    @keyframes purpleGlow {{
-        0%, 100% {{ text-shadow: 0 0 14px rgba(192, 132, 252, 0.6); }}
-        50% {{ text-shadow: 0 0 28px rgba(168, 85, 247, 1); }}
-    }}
+    @keyframes fadeSlideIn {{ 0% {{ opacity: 0; transform: translateY(-12px); }} 100% {{ opacity: 1; transform: translateY(0); }} }}
+    @keyframes purpleGlow {{ 0%, 100% {{ text-shadow: 0 0 14px rgba(192, 132, 252, 0.6); }} 50% {{ text-shadow: 0 0 28px rgba(168, 85, 247, 1); }} }}
     .stApp {{ {bg_css} color: #f5f3ff !important; }}
-    header[data-testid="stHeader"] {{ background: transparent !important; }}
-    .main, .block-container {{ background: transparent !important; }}
+    header[data-testid="stHeader"], .main, .block-container {{ background: transparent !important; }}
     section[data-testid="stSidebar"] {{
         background: rgba(10, 5, 20, 0.88) !important; backdrop-filter: blur(12px);
         border-right: 1px solid rgba(168, 85, 247, 0.35);
@@ -109,17 +97,13 @@ st.markdown(f"""
         box-shadow: 0 0 18px rgba(168, 85, 247, 0.55);
     }}
     .stTabs [aria-selected="true"] * {{ color: #ffffff !important; }}
-    .stButton > button,
-    [data-testid="stFileUploaderDropzone"] button,
-    [data-testid="stBaseButton-secondary"] {{
+    .stButton > button, [data-testid="stFileUploaderDropzone"] button, [data-testid="stBaseButton-secondary"] {{
         background: linear-gradient(135deg, #6b21a8, #9333ea, #4f46e5) !important;
         color: #ffffff !important; border: 1px solid rgba(216, 180, 254, 0.5) !important;
         border-radius: 10px !important; font-weight: 700 !important;
         padding: 9px 22px !important; box-shadow: 0 4px 16px rgba(147, 51, 234, 0.4) !important;
     }}
-    .stButton > button *,
-    [data-testid="stFileUploaderDropzone"] button *,
-    [data-testid="stBaseButton-secondary"] * {{ color: #ffffff !important; }}
+    .stButton > button *, [data-testid="stFileUploaderDropzone"] button *, [data-testid="stBaseButton-secondary"] * {{ color: #ffffff !important; }}
     h2, h3, h4 {{ color: #d8b4fe !important; }}
     p, label, span, .stMarkdown, .stCaption {{ color: #f3e8ff !important; }}
     .stTextInput input, div[data-baseweb="select"] > div {{
@@ -319,9 +303,9 @@ with c_voice:
 
 dataset = load_dataset()
 with st.sidebar:
-    st.header("💜 Learned Words")
+    st.header("💜 Upload Database")
     if not dataset:
-        st.info("No words learned yet. Train your first word in Upload or Live tab!")
+        st.info("No uploaded words learned yet. Train in the Upload tab!")
     else:
         counts = {}
         for item in dataset:
@@ -329,7 +313,7 @@ with st.sidebar:
             counts[key] = counts.get(key, 0) + 1
         for w, c in counts.items():
             st.write(f"▸ **{w}** ({c} sample{'s' if c > 1 else ''})")
-        if st.button("Clear All Learned Data"):
+        if st.button("Clear Upload Database"):
             if os.path.exists(DATA_FILE):
                 os.remove(DATA_FILE)
             st.rerun()
@@ -392,23 +376,34 @@ with tab_upload:
 
 with tab_live:
     st.markdown(
-        '<div class="studio-card"><h4>📡 AI Live Lip Tracker, Mood Scanner & Train/Test</h4>'
-        '<p>Predicts words <b>automatically in real time while you speak</b> and logs everything you say in the Spoken Words Transcript!</p></div>',
+        '<div class="studio-card"><h4>📡 AI Live Lip Tracker — Whisper-Sensitive Train & Test</h4>'
+        '<p>Use the <b>Train</b> box to save words into the Live Database, then switch to <b>Test Live</b> to get instant answers even when whispering softly!</p></div>',
         unsafe_allow_html=True
     )
     components.html("""
     <div style="font-family:sans-serif; color:#f3e8ff; background:rgba(15,8,28,0.88); border:1px solid #a855f766; border-radius:14px; padding:16px; text-align:center;">
-        <div style="margin-bottom:10px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; align-items:center;">
-            <button id="startBtn" style="background:linear-gradient(135deg,#7e22ce,#a855f7,#3b82f6); color:#fff; border:none; padding:9px 18px; border-radius:9px; font-weight:700; cursor:pointer;">▶ Start AI Tracker</button>
-            <button id="stopBtn" style="background:rgba(40,20,70,0.9); color:#e9d5ff; border:1px solid #a855f788; padding:9px 16px; border-radius:9px; font-weight:700; cursor:pointer;">⏹ Stop &amp; Save</button>
-            <select id="langSelect" style="background:#140d21; color:#e9d5ff; border:1px solid #a855f788; padding:8px 10px; border-radius:8px; font-weight:600;">
-                <option value="English">🌐 English</option>
-                <option value="Urdu">🌐 Urdu</option>
-                <option value="Other">🌐 Other</option>
-            </select>
-            <input id="wordInput" type="text" placeholder="Word (e.g. Hello, Salam)" style="background:#140d21; color:#fff; border:1px solid #a855f788; padding:8px 12px; border-radius:8px; width:165px;" />
-            <button id="trainBtn" style="background:#6d28d9; color:#fff; border:1px solid #c084fc; padding:9px 16px; border-radius:9px; font-weight:700; cursor:pointer;">🎓 Train Live</button>
-            <button id="testBtn" style="background:#2563eb; color:#fff; border:1px solid #93c5fd; padding:9px 16px; border-radius:9px; font-weight:700; cursor:pointer;">🔍 Test Live</button>
+        <div style="margin-bottom:10px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px;">
+            <button id="startBtn" style="background:linear-gradient(135deg,#7e22ce,#a855f7,#3b82f6); color:#fff; border:none; padding:9px 20px; border-radius:9px; font-weight:700; cursor:pointer;">▶ Start AI Tracker</button>
+            <button id="stopBtn" style="background:rgba(40,20,70,0.9); color:#e9d5ff; border:1px solid #a855f788; padding:9px 18px; border-radius:9px; font-weight:700; cursor:pointer;">⏹ Stop &amp; Save</button>
+            <button id="clearDbBtn" style="background:rgba(90,20,40,0.85); color:#fecdd3; border:1px solid #fb718566; padding:9px 14px; border-radius:9px; font-weight:600; cursor:pointer;">🗑 Clear Live DB</button>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin-bottom:12px;">
+            <div style="background:rgba(88,28,135,0.28); border:1px solid #a855f766; border-radius:10px; padding:8px 12px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                <span style="font-size:11px; color:#c084fc; font-weight:700;">TRAIN:</span>
+                <select id="langSelect" style="background:#140d21; color:#e9d5ff; border:1px solid #a855f788; padding:6px 8px; border-radius:7px;">
+                    <option value="English">🌐 English</option>
+                    <option value="Urdu">🌐 Urdu</option>
+                    <option value="Other">🌐 Other</option>
+                </select>
+                <input id="wordInput" type="text" placeholder="Word (e.g. Hello)" style="background:#140d21; color:#fff; border:1px solid #a855f788; padding:6px 10px; border-radius:7px; width:130px;" />
+                <button id="trainBtn" style="background:#6d28d9; color:#fff; border:1px solid #c084fc; padding:7px 14px; border-radius:7px; font-weight:700; cursor:pointer;">🎓 Train Live</button>
+            </div>
+
+            <div style="background:rgba(30,58,138,0.28); border:1px solid #60a5fa66; border-radius:10px; padding:8px 12px; display:flex; gap:8px; align-items:center;">
+                <span style="font-size:11px; color:#93c5fd; font-weight:700;">TEST:</span>
+                <button id="testBtn" style="background:#2563eb; color:#fff; border:1px solid #93c5fd; padding:7px 16px; border-radius:7px; font-weight:700; cursor:pointer;">🔍 Test Live (Auto Predict)</button>
+            </div>
         </div>
 
         <video id="vid" autoplay playsinline style="display:none;"></video>
@@ -430,7 +425,7 @@ with tab_live:
             <div id="transcriptEl" style="font-size:14px; color:#f3e8ff; min-height:20px; margin-top:4px;">—</div>
         </div>
 
-        <div id="trainedList" style="margin-top:8px; font-size:12px; color:#d8b4fe;"></div>
+        <div id="trainedList" style="max-width:640px; margin:10px auto 0;"></div>
     </div>
 
     <script type="module">
@@ -457,8 +452,12 @@ with tab_live:
         function updateDBList() {
             const counts = {};
             liveDB.forEach(d => counts[d.word] = (counts[d.word] || 0) + 1);
-            const txt = Object.entries(counts).map(([w, c]) => `${w} (${c})`).join(' • ');
-            trainedList.textContent = txt ? `Live Database Words: ${txt}` : 'No live words trained yet.';
+            const items = Object.entries(counts)
+                .map(([w, c]) => `<span style="display:inline-block; background:#1e1033; border:1px solid #a855f777; padding:3px 10px; border-radius:999px; margin:3px; color:#f3e8ff; font-size:12px;"><b>${w}</b> • ${c} sample${c>1?'s':''}</span>`)
+                .join('');
+            trainedList.innerHTML = items
+                ? `<div style="margin-top:6px;"><div style="font-size:11px; color:#c084fc; margin-bottom:4px; letter-spacing:1px;">LIVE DATABASE (SAVED)</div>${items}</div>`
+                : '<div style="margin-top:6px; color:#d8b4fe; font-size:12px;">No live words saved yet. Click <b>Train Live</b> above to teach your first word!</div>';
         }
         updateDBList();
 
@@ -494,12 +493,10 @@ with tab_live:
             return out.map(v => v / mag);
         }
 
-        function cosine(a, b) {
-            return a.reduce((s, v, i) => s + v * (b[i] || 0), 0);
-        }
+        function cosine(a, b) { return a.reduce((s, v, i) => s + v * (b[i] || 0), 0); }
 
         function predictFromFrames(frames) {
-            if (!liveDB.length || frames.length < 10) return null;
+            if (!liveDB.length || frames.length < 8) return null;
             const vec = resample(frames, 16);
             let bestW = "", bestS = -1;
             liveDB.forEach(item => {
@@ -514,39 +511,19 @@ with tab_live:
             gCtx.clearRect(0, 0, w, h);
             gCtx.strokeStyle = "rgba(168, 85, 247, 0.16)";
             gCtx.lineWidth = 1;
-            for (let y = 22; y < h; y += 22) {
-                gCtx.beginPath(); gCtx.moveTo(0, y); gCtx.lineTo(w, y); gCtx.stroke();
-            }
-            const pts = history.map((v, i) => ({
-                x: (i / (history.length - 1)) * w,
-                y: h - Math.min(1, v * 9) * (h - 18) - 8
-            }));
+            for (let y = 22; y < h; y += 22) { gCtx.beginPath(); gCtx.moveTo(0, y); gCtx.lineTo(w, y); gCtx.stroke(); }
+            const pts = history.map((v, i) => ({ x: (i / (history.length - 1)) * w, y: h - Math.min(1, v * 10) * (h - 18) - 8 }));
             const fillGrad = gCtx.createLinearGradient(0, 0, 0, h);
             fillGrad.addColorStop(0, "rgba(192, 132, 252, 0.45)");
             fillGrad.addColorStop(1, "rgba(59, 130, 246, 0.03)");
-            gCtx.beginPath();
-            gCtx.moveTo(pts[0].x, h);
-            pts.forEach(p => gCtx.lineTo(p.x, p.y));
-            gCtx.lineTo(pts[pts.length - 1].x, h);
-            gCtx.closePath();
-            gCtx.fillStyle = fillGrad;
-            gCtx.fill();
-
+            gCtx.beginPath(); gCtx.moveTo(pts[0].x, h); pts.forEach(p => gCtx.lineTo(p.x, p.y)); gCtx.lineTo(pts[pts.length - 1].x, h); gCtx.closePath();
+            gCtx.fillStyle = fillGrad; gCtx.fill();
             const lineGrad = gCtx.createLinearGradient(0, 0, w, 0);
-            lineGrad.addColorStop(0, "#7e22ce");
-            lineGrad.addColorStop(0.5, "#c084fc");
-            lineGrad.addColorStop(1, "#60a5fa");
-            gCtx.strokeStyle = lineGrad;
-            gCtx.lineWidth = 2.6;
-            gCtx.beginPath();
-            pts.forEach((p, i) => i === 0 ? gCtx.moveTo(p.x, p.y) : gCtx.lineTo(p.x, p.y));
-            gCtx.stroke();
-
+            lineGrad.addColorStop(0, "#7e22ce"); lineGrad.addColorStop(0.5, "#c084fc"); lineGrad.addColorStop(1, "#60a5fa");
+            gCtx.strokeStyle = lineGrad; gCtx.lineWidth = 2.6;
+            gCtx.beginPath(); pts.forEach((p, i) => i === 0 ? gCtx.moveTo(p.x, p.y) : gCtx.lineTo(p.x, p.y)); gCtx.stroke();
             const tip = pts[pts.length - 1];
-            gCtx.fillStyle = "#e9d5ff";
-            gCtx.beginPath();
-            gCtx.arc(tip.x - 2, tip.y, 4, 0, Math.PI * 2);
-            gCtx.fill();
+            gCtx.fillStyle = "#e9d5ff"; gCtx.beginPath(); gCtx.arc(tip.x - 2, tip.y, 4, 0, Math.PI * 2); gCtx.fill();
         }
 
         const lipOuter = [61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185,61];
@@ -558,12 +535,10 @@ with tab_live:
                 const res = landmarker.detectForVideo(vid, performance.now());
                 if (res.faceLandmarks && res.faceLandmarks.length > 0) {
                     const lm = res.faceLandmarks[0];
-                    ctx.strokeStyle = "#c084fc";
-                    ctx.lineWidth = 3;
+                    ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 3;
                     ctx.beginPath();
                     lipOuter.forEach((idx, i) => {
-                        const px = lm[idx].x * canvas.width;
-                        const py = lm[idx].y * canvas.height;
+                        const px = lm[idx].x * canvas.width, py = lm[idx].y * canvas.height;
                         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
                     });
                     ctx.stroke();
@@ -578,9 +553,10 @@ with tab_live:
                         predEl.textContent = `Recording (${captureFrames.length} frames)...`;
                     } else if (captureMode === 'test') {
                         captureFrames.push(openVal);
-                        if (captureFrames.length >= 25) {
+                        if (captureFrames.length >= 20) {
                             const maxOpen = Math.max(...captureFrames);
-                            if (maxOpen > 0.015) {
+                            const minOpen = Math.min(...captureFrames);
+                            if ((maxOpen - minOpen) > 0.002 || maxOpen > 0.005) {
                                 const resP = predictFromFrames(captureFrames);
                                 if (resP) {
                                     predEl.textContent = `🗣️ ${resP.word} (${resP.conf.toFixed(0)}%)`;
@@ -623,6 +599,12 @@ with tab_live:
             if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
             moodEl.textContent = "Stopped";
         };
+        document.getElementById('clearDbBtn').onclick = () => {
+            liveDB = [];
+            localStorage.removeItem('mutesense_live_db');
+            updateDBList();
+            predEl.textContent = "Live DB cleared";
+        };
         document.getElementById('trainBtn').onclick = () => {
             if (!running) { predEl.textContent = "Click Start first!"; return; }
             if (!wordInput.value.trim()) { predEl.textContent = "Type a word first!"; return; }
@@ -633,8 +615,8 @@ with tab_live:
             if (!running) { predEl.textContent = "Click Start first!"; return; }
             if (!liveDB.length) { predEl.textContent = "Train a word first!"; return; }
             captureMode = 'test'; captureFrames = []; sessionWords = []; lastAutoPred = "";
-            transcriptEl.textContent = "Listening to your lips...";
+            transcriptEl.textContent = "Listening to your lips (even soft whispers)...";
             predEl.textContent = "Scanning live...";
         };
     </script>
-    """, height=690)
+    """, height=740)
