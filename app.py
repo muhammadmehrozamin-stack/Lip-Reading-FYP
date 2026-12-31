@@ -126,11 +126,14 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # ==========================================================
-# 3. CONSTANTS & SAFE MODEL INITIALIZATION
+# 3. PERSISTENT MEMORY DATABASE (WORDS + VIDEOS + FRAMES)
 # ==========================================================
 DATA_FILE = "lip_training_data.json"
-FRAMES_DIR = "learned_words"
+MEMORY_DIR = "mutesense_memory"
+FRAMES_DIR = os.path.join(MEMORY_DIR, "frames")
+VIDEOS_DIR = os.path.join(MEMORY_DIR, "videos")
 os.makedirs(FRAMES_DIR, exist_ok=True)
+os.makedirs(VIDEOS_DIR, exist_ok=True)
 
 HAS_CASCADE = hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data")
 FACE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml") if HAS_CASCADE else None
@@ -146,15 +149,23 @@ def save_dataset(dataset):
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(dataset, f, ensure_ascii=False)
 
+def save_training_video(word, video_bytes, tag):
+    safe = "".join(c for c in word if c.isalnum() or c in ("_", "-")).strip() or "word"
+    out_path = os.path.join(VIDEOS_DIR, f"{safe}_{tag}.mp4")
+    with open(out_path, "wb") as f:
+        f.write(video_bytes)
+    return out_path
+
 def save_lip_frames(word, lip_crops, tag):
-    out_dir = os.path.join(FRAMES_DIR, f"{word.strip()}_{tag}")
+    safe = "".join(c for c in word if c.isalnum() or c in ("_", "-")).strip() or "word"
+    out_dir = os.path.join(FRAMES_DIR, f"{safe}_{tag}")
     os.makedirs(out_dir, exist_ok=True)
     for idx, img in enumerate(lip_crops[:16], start=1):
         cv2.imwrite(os.path.join(out_dir, f"frame_{idx:02d}.jpg"), cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
     return out_dir
 
 # ==========================================================
-# 4. COMPUTER VISION ENGINE (UPLOAD VIDEO & IMAGES)
+# 4. DLLM-VSR INSPIRED ENGINE (ALIGN + RERANK + REJECT)
 # ==========================================================
 def detect_face_lip_expression(frame):
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -178,6 +189,7 @@ def detect_face_lip_expression(frame):
     return (None, None, annotated, expr) if lip_rgb.size == 0 else (lip_rgb, lip_gray, annotated, expr)
 
 def build_motion_vector(frame_diffs):
+    """Length Adapter: compresses variable-length lip motion into a 128-dim aligned embedding."""
     diffs_arr = np.array(frame_diffs)
     idxs = np.linspace(0, len(diffs_arr) - 1, 16).astype(int)
     features = [v for s in diffs_arr[idxs] for v in cv2.resize(s, (4, 2)).flatten().tolist()]
@@ -230,17 +242,33 @@ def extract_from_images(image_bytes_list):
         prev_lip = lip_small
     return (None, lip_crops, motion_scores) if not frame_diffs else (build_motion_vector(frame_diffs), lip_crops, motion_scores)
 
-def predict_word(vec, dataset, lang_filter=None):
+def predict_word_dllm(vec, query_len, dataset, lang_filter=None, min_conf=78.0):
+    """
+    DLLM-VSR Inspired Joint Candidate Reranking:
+    Score = 75% visual cosine confidence + 25% length plausibility.
+    Strictly rejects low-confidence / wrong lip movements.
+    """
     pool = [d for d in dataset if (not lang_filter or d.get("language", "English") == lang_filter)] or dataset
+    if not pool:
+        return None, 0.0, False
     query = np.array(vec, dtype=np.float32)
-    scores = {}
+    word_scores = {}
     for item in pool:
+        ref = np.array(item["features"], dtype=np.float32)
+        visual_conf = max(0.0, float(np.dot(query, ref)))
+        ref_len = max(1, item.get("num_frames", query_len))
+        len_ratio = min(query_len, ref_len) / max(query_len, ref_len)
+        joint_score = (0.75 * visual_conf + 0.25 * len_ratio) * 100.0
         label = f"[{item.get('language', 'English')}] {item['word']}"
-        scores.setdefault(label, []).append(float(np.dot(query, np.array(item["features"], dtype=np.float32))))
-    best = max(scores, key=lambda w: np.mean(scores[w]))
-    return best, max(0.0, min(100.0, float(np.mean(scores[best])) * 100.0))
+        word_scores.setdefault(label, []).append(joint_score)
 
-def render_telemetry_dashboard(annotated, crops, motions, expression, status_msg=None):
+    best_label = max(word_scores, key=lambda w: np.mean(word_scores[w]))
+    best_conf = float(np.mean(word_scores[best_label]))
+    if best_conf < min_conf:
+        return f"Unknown / Unrecognized ({best_conf:.1f}% < {min_conf:.0f}%)", best_conf, False
+    return best_label, best_conf, True
+
+def render_telemetry_dashboard(annotated, crops, motions, expression, status_msg=None, is_match=True):
     left, right = st.columns([1.15, 1])
     with left:
         st.markdown('<div class="studio-card"><h4>🎭 Face & Expression Scan</h4></div>', unsafe_allow_html=True)
@@ -248,7 +276,7 @@ def render_telemetry_dashboard(annotated, crops, motions, expression, status_msg
             st.image(annotated, use_container_width=True)
         st.info(f"**Detected Mood / Expression:** {expression}")
         if status_msg:
-            st.success(status_msg)
+            (st.success if is_match else st.error)(status_msg)
     with right:
         st.markdown('<div class="studio-card"><h4>👄 Lip Motion Telemetry</h4></div>', unsafe_allow_html=True)
         if crops:
@@ -263,7 +291,7 @@ def render_telemetry_dashboard(annotated, crops, motions, expression, status_msg
                 col.image(crops[fi], use_container_width=True)
 
 # ==========================================================
-# 5. INLINE SVG LOGO, ANIMATED HEADER & SIDEBAR
+# 5. INLINE SVG LOGO, ANIMATED HEADER & SIDEBAR MEMORY
 # ==========================================================
 st.markdown("""
 <div class="ms-hero">
@@ -287,9 +315,9 @@ st.markdown("""
     </div>
     <div class="ms-title">MuteSense</div>
     <p class="ms-author">Made by <strong>Muhammad Mehrose Amin</strong></p>
+    <span class="ms-badge">DLLM-VSR RERANKING</span>
     <span class="ms-badge">URDU &amp; ENGLISH</span>
-    <span class="ms-badge">AI LIP TRACKER</span>
-    <span class="ms-badge">MOOD &amp; EXPRESSION</span>
+    <span class="ms-badge">STRICT REJECTION</span>
 </div>
 """, unsafe_allow_html=True)
 
@@ -303,9 +331,9 @@ with c_voice:
 
 dataset = load_dataset()
 with st.sidebar:
-    st.header("💜 Upload Database")
+    st.header("🧠 MuteSense Memory DB")
     if not dataset:
-        st.info("No uploaded words learned yet. Train in the Upload tab!")
+        st.info("No words in memory yet. Train your first word!")
     else:
         counts = {}
         for item in dataset:
@@ -313,7 +341,8 @@ with st.sidebar:
             counts[key] = counts.get(key, 0) + 1
         for w, c in counts.items():
             st.write(f"▸ **{w}** ({c} sample{'s' if c > 1 else ''})")
-        if st.button("Clear Upload Database"):
+        st.caption(f"Videos saved in: `{VIDEOS_DIR}/`")
+        if st.button("Clear Memory Database"):
             if os.path.exists(DATA_FILE):
                 os.remove(DATA_FILE)
             st.rerun()
@@ -333,19 +362,29 @@ with tab_upload:
     if mode == "Train from Video":
         word = st.text_input(f"{up_lang} Word Label (e.g., Salam, Pani, Hello)")
         vid = st.file_uploader("Upload a short silent video", type=["mp4", "mov", "avi"], key="tr_vid")
-        if vid and word.strip() and st.button("Scan, Track & Save Word"):
+        if vid and word.strip() and st.button("Scan, Track & Save to Memory"):
+            raw_bytes = vid.read()
             tfile = tempfile.NamedTemporaryFile(delete=False, suffix=".mp4")
-            tfile.write(vid.read())
-            with st.spinner("Scanning lip movement frame by frame..."):
+            tfile.write(raw_bytes)
+            with st.spinner("Scanning & storing in memory..."):
                 vec, total, crops, motions, ann, expr = extract_from_video(tfile.name)
             if vec is None:
                 st.error("Not enough clear lip frames detected.")
             else:
                 n = sum(1 for d in dataset if d["word"] == word.strip()) + 1
-                saved_dir = save_lip_frames(word, crops, f"{up_lang}_vid_{n}")
-                dataset.append({"word": word.strip(), "language": up_lang, "features": vec, "expression": expr})
+                tag = f"{up_lang}_vid_{n}"
+                saved_vid = save_training_video(word, raw_bytes, tag)
+                saved_dir = save_lip_frames(word, crops, tag)
+                dataset.append({
+                    "word": word.strip(),
+                    "language": up_lang,
+                    "features": vec,
+                    "num_frames": len(crops),
+                    "expression": expr,
+                    "video_path": saved_vid
+                })
                 save_dataset(dataset)
-                render_telemetry_dashboard(ann, crops, motions, expr, f"✅ Trained **[{up_lang}] {word.strip()}**! Saved to `{saved_dir}`")
+                render_telemetry_dashboard(ann, crops, motions, expr, f"✅ Saved **[{up_lang}] {word.strip()}** + video to `{saved_vid}`")
     elif mode == "Train from Urdu/English Image Collection":
         word = st.text_input(f"{up_lang} Word Label (e.g., Shukriya, Madad, Water)")
         imgs = st.file_uploader("Upload 2+ lip-motion images FOR THIS ONE WORD in speaking order", type=["jpg", "jpeg", "png"], accept_multiple_files=True, key="tr_imgs")
@@ -356,28 +395,38 @@ with tab_upload:
             else:
                 n = sum(1 for d in dataset if d["word"] == word.strip()) + 1
                 saved_dir = save_lip_frames(word, crops, f"{up_lang}_imgs_{n}")
-                dataset.append({"word": word.strip(), "language": up_lang, "features": vec, "expression": "Image Collection"})
+                dataset.append({
+                    "word": word.strip(),
+                    "language": up_lang,
+                    "features": vec,
+                    "num_frames": len(crops),
+                    "expression": "Image Collection"
+                })
                 save_dataset(dataset)
                 render_telemetry_dashboard(None, crops, motions, "Image Collection", f"✅ Learned **[{up_lang}] {word.strip()}** from {len(imgs)} images!")
     else:
+        min_conf = st.slider("🎯 Strict Match Threshold (%) — rejects wrong lip movements", 50, 95, 78)
         vid = st.file_uploader("Upload a silent video to Scan & Predict", type=["mp4", "mov", "avi"], key="test_vid")
         if vid and st.button("Scan, Track & Answer"):
             tfile = tempfile.NamedTemporaryFile(delete=False, suffix=".mp4")
             tfile.write(vid.read())
-            with st.spinner("Scanning & tracking lips to predict..."):
+            with st.spinner("Running DLLM-VSR joint reranking..."):
                 vec, total, crops, motions, ann, expr = extract_from_video(tfile.name)
             if vec is None:
                 st.error("Could not detect clear lip motion.")
             elif not dataset:
-                st.warning("No words learned yet! Switch to a Train phase first.")
+                st.warning("Memory database is empty! Train a word first.")
             else:
-                pred, conf = predict_word(vec, dataset, lang_filter=up_lang)
-                render_telemetry_dashboard(ann, crops, motions, expr, f"🗣️ **Predicted Word:** `{pred}` ({conf:.1f}% match)")
+                pred, conf, matched = predict_word_dllm(vec, len(crops), dataset, lang_filter=up_lang, min_conf=min_conf)
+                if matched:
+                    render_telemetry_dashboard(ann, crops, motions, expr, f"🗣️ **Predicted Word:** `{pred}` ({conf:.1f}% joint score)", True)
+                else:
+                    render_telemetry_dashboard(ann, crops, motions, expr, f"❌ **{pred}** — Lip motion did not match any learned word.", False)
 
 with tab_live:
     st.markdown(
-        '<div class="studio-card"><h4>📡 AI Live Lip Tracker — Auto-Save Train & Whisper-Sensitive Test</h4>'
-        '<p><b>Train Live</b> automatically stops &amp; saves after 60 frames (~2 seconds). Then click <b>Test Live</b> for instant automatic predictions!</p></div>',
+        '<div class="studio-card"><h4>📡 AI Live Lip Tracker — Strict Rejection & Auto-Save Memory</h4>'
+        '<p><b>Train Live</b> auto-saves after 60 frames (~2s). <b>Test Live</b> strictly rejects wrong lip movements instead of guessing!</p></div>',
         unsafe_allow_html=True
     )
     components.html("""
@@ -399,10 +448,9 @@ with tab_live:
                 <input id="wordInput" type="text" placeholder="Word (e.g. Hello)" style="background:#140d21; color:#fff; border:1px solid #a855f788; padding:6px 10px; border-radius:7px; width:130px;" />
                 <button id="trainBtn" style="background:#6d28d9; color:#fff; border:1px solid #c084fc; padding:7px 14px; border-radius:7px; font-weight:700; cursor:pointer;">🎓 Train Live</button>
             </div>
-
             <div style="background:rgba(30,58,138,0.28); border:1px solid #60a5fa66; border-radius:10px; padding:8px 12px; display:flex; gap:8px; align-items:center;">
                 <span style="font-size:11px; color:#93c5fd; font-weight:700;">TEST:</span>
-                <button id="testBtn" style="background:#2563eb; color:#fff; border:1px solid #93c5fd; padding:7px 16px; border-radius:7px; font-weight:700; cursor:pointer;">🔍 Test Live (Auto Predict)</button>
+                <button id="testBtn" style="background:#2563eb; color:#fff; border:1px solid #93c5fd; padding:7px 16px; border-radius:7px; font-weight:700; cursor:pointer;">🔍 Test Live (Strict Match)</button>
             </div>
         </div>
 
@@ -424,7 +472,6 @@ with tab_live:
             <div style="font-size:11px; color:#c084fc; letter-spacing:1px;">SPOKEN WORDS TRANSCRIPT</div>
             <div id="transcriptEl" style="font-size:14px; color:#f3e8ff; min-height:20px; margin-top:4px;">—</div>
         </div>
-
         <div id="trainedList" style="max-width:640px; margin:10px auto 0;"></div>
     </div>
 
@@ -456,8 +503,8 @@ with tab_live:
                 .map(([w, c]) => `<span style="display:inline-block; background:#1e1033; border:1px solid #a855f777; padding:3px 10px; border-radius:999px; margin:3px; color:#f3e8ff; font-size:12px;"><b>${w}</b> • ${c} sample${c>1?'s':''}</span>`)
                 .join('');
             trainedList.innerHTML = items
-                ? `<div style="margin-top:6px;"><div style="font-size:11px; color:#c084fc; margin-bottom:4px; letter-spacing:1px;">LIVE DATABASE (SAVED)</div>${items}</div>`
-                : '<div style="margin-top:6px; color:#d8b4fe; font-size:12px;">No live words saved yet. Click <b>Train Live</b> above to teach your first word!</div>';
+                ? `<div style="margin-top:6px;"><div style="font-size:11px; color:#c084fc; margin-bottom:4px; letter-spacing:1px;">LIVE MEMORY DATABASE</div>${items}</div>`
+                : '<div style="margin-top:6px; color:#d8b4fe; font-size:12px;">No live words saved yet. Click <b>Train Live</b> above!</div>';
         }
         updateDBList();
 
@@ -503,14 +550,15 @@ with tab_live:
                 const s = cosine(vec, item.vec);
                 if (s > bestS) { bestS = s; bestW = item.word; }
             });
-            return { word: bestW, conf: bestS * 100 };
+            const conf = bestS * 100;
+            if (conf < 78) return { word: "❌ Unknown", conf, matched: false };
+            return { word: bestW, conf, matched: true };
         }
 
         function drawGraph() {
             const w = gCanvas.width, h = gCanvas.height;
             gCtx.clearRect(0, 0, w, h);
-            gCtx.strokeStyle = "rgba(168, 85, 247, 0.16)";
-            gCtx.lineWidth = 1;
+            gCtx.strokeStyle = "rgba(168, 85, 247, 0.16)"; gCtx.lineWidth = 1;
             for (let y = 22; y < h; y += 22) { gCtx.beginPath(); gCtx.moveTo(0, y); gCtx.lineTo(w, y); gCtx.stroke(); }
             const pts = history.map((v, i) => ({ x: (i / (history.length - 1)) * w, y: h - Math.min(1, v * 10) * (h - 18) - 8 }));
             const fillGrad = gCtx.createLinearGradient(0, 0, 0, h);
@@ -567,8 +615,8 @@ with tab_live:
                             if ((maxOpen - minOpen) > 0.002 || maxOpen > 0.005) {
                                 const resP = predictFromFrames(captureFrames);
                                 if (resP) {
-                                    predEl.textContent = `🗣️ ${resP.word} (${resP.conf.toFixed(0)}%)`;
-                                    if (resP.word !== lastAutoPred) {
+                                    predEl.textContent = resP.matched ? `🗣️ ${resP.word} (${resP.conf.toFixed(0)}%)` : `❌ Unknown (${resP.conf.toFixed(0)}%)`;
+                                    if (resP.matched && resP.word !== lastAutoPred) {
                                         sessionWords.push(resP.word);
                                         transcriptEl.textContent = sessionWords.join(" → ");
                                         lastAutoPred = resP.word;
@@ -615,7 +663,7 @@ with tab_live:
             if (!running) { predEl.textContent = "Click Start first!"; return; }
             if (!liveDB.length) { predEl.textContent = "Train a word first!"; return; }
             captureMode = 'test'; captureFrames = []; sessionWords = []; lastAutoPred = "";
-            transcriptEl.textContent = "Listening to your lips (even soft whispers)...";
+            transcriptEl.textContent = "Listening to your lips (strict match active)...";
             predEl.textContent = "Scanning live...";
         };
     </script>
